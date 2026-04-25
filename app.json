@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "KidLinks",
+    "slug": "kidlinks",
+    "scheme": "kidlinks",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "experiments": {
+      "typedRoutes": true
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.scottfarrar.kidlinks"
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}

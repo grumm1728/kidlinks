@@ -1,0 +1,206 @@
+import type { PropsWithChildren } from "react";
+import { createContext, useEffect, useMemo, useState } from "react";
+
+import { createId, LocalRelationshipRepository } from "@/data/repository";
+import { contactsAdapter } from "@/services/contacts";
+import type { ChildFormValues, FriendFormValues, ParentFormValues } from "@/types/forms";
+import type {
+  AppData,
+  Child,
+  ChildNetworkSummary,
+  ContactRef,
+  Friend,
+  ParentLink,
+  Tag
+} from "@/types/models";
+
+interface AppStoreValue {
+  data: AppData;
+  isReady: boolean;
+  refreshContacts: () => Promise<void>;
+  resetData: () => Promise<void>;
+  addChild: (values: ChildFormValues) => Promise<Child>;
+  addFriend: (values: FriendFormValues) => Promise<Friend>;
+  addParentLink: (values: ParentFormValues) => Promise<ParentLink>;
+  getChild: (childId: string) => Child | undefined;
+  getFriend: (friendId: string) => Friend | undefined;
+  getParentLink: (parentLinkId: string) => ParentLink | undefined;
+  getContact: (contactId?: string) => ContactRef | undefined;
+  getTag: (tagId: string) => Tag | undefined;
+  getTagsForFriend: (friend: Friend) => Tag[];
+  getParentsForFriend: (friendId: string) => ParentLink[];
+  getNetworkSummary: () => ChildNetworkSummary[];
+}
+
+const repository = new LocalRelationshipRepository();
+
+export const AppStoreContext = createContext<AppStoreValue | null>(null);
+
+const blankData: AppData = {
+  children: [],
+  friends: [],
+  parentLinks: [],
+  contacts: [],
+  tags: []
+};
+
+export const AppStoreProvider = ({ children }: PropsWithChildren) => {
+  const [data, setData] = useState<AppData>(blankData);
+  const [isReady, setIsReady] = useState(false);
+
+  useEffect(() => {
+    repository.load().then((nextData) => {
+      setData(nextData);
+      setIsReady(true);
+    });
+  }, []);
+
+  const persist = async (nextData: AppData) => {
+    setData(nextData);
+    await repository.save(nextData);
+  };
+
+  const addChild = async (values: ChildFormValues) => {
+    const child: Child = {
+      id: createId("child"),
+      name: values.name.trim(),
+      nickname: values.nickname.trim() || undefined,
+      school: values.school.trim() || undefined
+    };
+    await persist({ ...data, children: [...data.children, child] });
+    return child;
+  };
+
+  const addFriend = async (values: FriendFormValues) => {
+    const nextTags = [...data.tags];
+    if (values.newTagName.trim()) {
+      nextTags.push({
+        id: createId("tag"),
+        name: values.newTagName.trim(),
+        category: values.newTagCategory
+      });
+    }
+    const newlyCreatedTagIds = nextTags
+      .filter((tag) => !data.tags.some((existing) => existing.id === tag.id))
+      .map((tag) => tag.id);
+
+    const friend: Friend = {
+      id: createId("friend"),
+      name: values.name.trim(),
+      childIds: values.childIds,
+      notes: values.notes.trim() || undefined,
+      siblingGroupLabel: values.siblingGroupLabel.trim() || undefined,
+      tagIds: [...values.selectedExistingTagIds, ...newlyCreatedTagIds]
+    };
+
+    await persist({
+      ...data,
+      tags: nextTags,
+      friends: [...data.friends, friend]
+    });
+    return friend;
+  };
+
+  const addParentLink = async (values: ParentFormValues) => {
+    let nextContacts = [...data.contacts];
+    let contactRefId = values.contactRefId || undefined;
+
+    if (values.mode === "linked" && !contactRefId && values.displayName.trim()) {
+      const contact: ContactRef = {
+        id: createId("contact"),
+        source: "mock",
+        fullName: values.displayName.trim(),
+        phoneNumbers: values.phone.trim() ? [values.phone.trim()] : [],
+        emails: values.email.trim() ? [values.email.trim()] : [],
+        lastSyncedAt: new Date().toISOString()
+      };
+      nextContacts = [...nextContacts, contact];
+      contactRefId = contact.id;
+    }
+
+    const parentLink: ParentLink = {
+      id: createId("parent"),
+      friendId: values.friendId,
+      role: values.role,
+      contactRefId,
+      displayName: values.displayName.trim() || getContactLabel(contactRefId, nextContacts),
+      phone: values.phone.trim() || undefined,
+      email: values.email.trim() || undefined,
+      notes: values.notes.trim() || undefined,
+      householdGroupId: values.householdGroupId.trim() || undefined,
+      status: values.mode === "linked" ? "linked" : "placeholder"
+    };
+
+    await persist({
+      ...data,
+      contacts: nextContacts,
+      parentLinks: [...data.parentLinks, parentLink]
+    });
+    return parentLink;
+  };
+
+  const refreshContacts = async () => {
+    const refreshedContacts = await contactsAdapter.refreshContacts();
+    const nextLinks = data.parentLinks.map((link) => {
+      if (!link.contactRefId) return link;
+      const match = refreshedContacts.find((contact) => contact.id === link.contactRefId);
+      if (!match) {
+        return { ...link, status: "missing_contact" as const };
+      }
+      return {
+        ...link,
+        displayName: match.fullName,
+        phone: link.phone || match.phoneNumbers[0],
+        email: link.email || match.emails[0],
+        status: "linked" as const
+      };
+    });
+
+    await persist({
+      ...data,
+      contacts: refreshedContacts,
+      parentLinks: nextLinks
+    });
+  };
+
+  const resetData = async () => {
+    const reset = await repository.reset();
+    setData(reset);
+  };
+
+  const value = useMemo<AppStoreValue>(
+    () => ({
+      data,
+      isReady,
+      refreshContacts,
+      resetData,
+      addChild,
+      addFriend,
+      addParentLink,
+      getChild: (childId) => data.children.find((child) => child.id === childId),
+      getFriend: (friendId) => data.friends.find((friend) => friend.id === friendId),
+      getParentLink: (parentLinkId) =>
+        data.parentLinks.find((parentLink) => parentLink.id === parentLinkId),
+      getContact: (contactId) => data.contacts.find((contact) => contact.id === contactId),
+      getTag: (tagId) => data.tags.find((tag) => tag.id === tagId),
+      getTagsForFriend: (friend) => data.tags.filter((tag) => friend.tagIds.includes(tag.id)),
+      getParentsForFriend: (friendId) =>
+        data.parentLinks.filter((parentLink) => parentLink.friendId === friendId),
+      getNetworkSummary: () =>
+        data.children.map((child) => {
+          const friends = data.friends.filter((friend) => friend.childIds.includes(child.id));
+          const parentCount = friends.reduce((count, friend) => {
+            return count + data.parentLinks.filter((link) => link.friendId === friend.id).length;
+          }, 0);
+          const tagCount = new Set(friends.flatMap((friend) => friend.tagIds)).size;
+          return { child, friends, parentCount, tagCount };
+        })
+    }),
+    [data, isReady]
+  );
+
+  return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
+};
+
+const getContactLabel = (contactRefId: string | undefined, contacts: ContactRef[]) =>
+  contacts.find((contact) => contact.id === contactRefId)?.fullName;
