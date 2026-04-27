@@ -37,6 +37,9 @@ export interface GraphCluster {
   y: number;
   radius: number;
   path: string;
+  labelX: number;
+  labelY: number;
+  labelWidth: number;
   color: string;
   opacity: number;
 }
@@ -84,13 +87,19 @@ export const buildKidsOverviewGraph = ({
     const centerX = panelWidth * childIndex + panelWidth / 2;
     const centerY = graphHeight / 2;
 
+    const radius = Math.min(150, 58 + childFriends.length * 4);
+    const label = child.name;
+    const labelWidth = getLabelWidth(label);
     clusters.push({
       id: `overview-${child.id}`,
-      label: child.name,
+      label,
       x: centerX,
       y: centerY,
-      radius: Math.min(150, 58 + childFriends.length * 4),
-      path: createBlobPath(centerX, centerY, Math.min(150, 58 + childFriends.length * 4), childIndex),
+      radius,
+      path: createBlobPath(centerX, centerY, radius, childIndex),
+      labelX: clamp(centerX - labelWidth / 2, 16, graphWidth - labelWidth - 16),
+      labelY: clamp(centerY - radius * 0.72, 16, graphHeight - 34),
+      labelWidth,
       color: tagColors[childIndex % tagColors.length],
       opacity: 0.1
     });
@@ -217,13 +226,21 @@ export const buildChildTagForceGraph = ({
   const clusters = visibleTags.map((tag, index) => {
     const node = boundedNodes.find((item) => item.id === tag.id);
     const count = tagCounts.get(tag.id) ?? 0;
+    const radius = 52 + Math.min(count, 18) * 5;
+    const x = node?.x ?? anchors[index].x;
+    const y = node?.y ?? anchors[index].y;
+    const label = tidyTagLabel(tag.name);
+    const labelWidth = getLabelWidth(label);
     return {
       id: `cluster-${tag.id}`,
-      label: tidyTagLabel(tag.name),
-      x: node?.x ?? anchors[index].x,
-      y: node?.y ?? anchors[index].y,
-      radius: 52 + Math.min(count, 18) * 5,
-      path: createBlobPath(node?.x ?? anchors[index].x, node?.y ?? anchors[index].y, 52 + Math.min(count, 18) * 5, index),
+      label,
+      x,
+      y,
+      radius,
+      path: createBlobPath(x, y, radius, index),
+      labelX: clamp(x + radius * 0.08 - labelWidth / 2, 16, graphWidth - labelWidth - 16),
+      labelY: clamp(y - radius * 0.88, 16, graphHeight - 34),
+      labelWidth,
       color: tagColors[index % tagColors.length],
       opacity: 0.12
     };
@@ -279,6 +296,9 @@ const friendInitials = (name: string) =>
     .map((word) => word[0])
     .join("")
     .toUpperCase();
+
+const getLabelWidth = (label: string) =>
+  Math.max(42, Math.min(124, label.length * 8 + 18));
 
 const createBlobPath = (x: number, y: number, radius: number, seed: number) => {
   const pointCount = 10;

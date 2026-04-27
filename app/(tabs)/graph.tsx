@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Stop, Text as SvgText } from "react-native-svg";
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import Svg, {
+  Circle,
+  Defs,
+  G,
+  Line,
+  Path,
+  RadialGradient,
+  Rect,
+  Stop,
+  Text as SvgText
+} from "react-native-svg";
 
-import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
 import { Screen } from "@/components/Screen";
-import { SectionCard } from "@/components/SectionCard";
 import {
   buildChildTagForceGraph,
   buildKidsOverviewGraph,
@@ -13,11 +21,11 @@ import {
 } from "@/features/graph/graphLayout";
 import { useAppStore } from "@/hooks/useAppStore";
 import { colors } from "@/theme/colors";
+import { spacing } from "@/theme/spacing";
 
 const graphColors = {
   child: colors.sky,
-  friend: colors.ink,
-  tag: colors.gold
+  friend: colors.ink
 };
 
 export default function GraphScreen() {
@@ -46,11 +54,12 @@ export default function GraphScreen() {
   }, [data, selectedChild]);
 
   const selectedNode = graph.nodes.find((node) => node.id === selectedNodeId);
-  const graphViewportWidth = Math.min(windowWidth - 96, 330);
+  const graphViewportWidth = Math.min(windowWidth - 28, 390);
   const pointerScale = graph.width / Math.max(graphViewportWidth, 1);
 
   useEffect(() => {
     setViewport({ scale: 1, x: 0, y: 0 });
+    setSelectedNodeId(undefined);
   }, [selectedChildId, graph.width, graph.height]);
 
   const setConstrainedViewport = (nextViewport: { scale: number; x: number; y: number }) => {
@@ -60,13 +69,12 @@ export default function GraphScreen() {
   const wheelProps =
     Platform.OS === "web"
       ? ({
-          onWheel: (event: { preventDefault?: () => void; nativeEvent?: { deltaY?: number } }) => {
+          onWheel: (event: { preventDefault?: () => void; deltaY?: number; nativeEvent?: { deltaY?: number } }) => {
             event.preventDefault?.();
-            const deltaY = event.nativeEvent?.deltaY ?? 0;
+            const deltaY = event.deltaY ?? event.nativeEvent?.deltaY ?? 0;
             const direction = deltaY > 0 ? -1 : 1;
-            const nextScale = clamp(viewport.scale + direction * 0.12, 1, 3);
             setConstrainedViewport({
-              scale: nextScale,
+              scale: clamp(viewport.scale + direction * 0.12, 1, 3),
               x: viewport.x,
               y: viewport.y
             });
@@ -75,123 +83,142 @@ export default function GraphScreen() {
       : {};
 
   return (
-    <Screen scroll>
-      <SectionCard
-        title={selectedChild ? `${selectedChild.name}'s Network` : "Network Overview"}
-        subtitle={
-          selectedChild
-            ? "Friend circles settle between the tags they belong to."
-            : "Tap a child to open a more detailed tag-cluster network."
-        }
+    <Screen style={styles.screen}>
+      <View
+        style={styles.graphViewport}
+        {...wheelProps}
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderGrant={(event) => {
+          dragStart.current = {
+            pageX: event.nativeEvent.pageX,
+            pageY: event.nativeEvent.pageY,
+            x: viewport.x,
+            y: viewport.y
+          };
+        }}
+        onResponderMove={(event) => {
+          if (!dragStart.current) return;
+          const dx = ((event.nativeEvent.pageX - dragStart.current.pageX) * pointerScale) / viewport.scale;
+          const dy = ((event.nativeEvent.pageY - dragStart.current.pageY) * pointerScale) / viewport.scale;
+          setConstrainedViewport({
+            scale: viewport.scale,
+            x: dragStart.current.x + dx,
+            y: dragStart.current.y + dy
+          });
+        }}
+        onResponderRelease={() => {
+          dragStart.current = null;
+        }}
+        onResponderTerminate={() => {
+          dragStart.current = null;
+        }}
       >
         {graph.nodes.length === 0 ? (
-          <EmptyState title="Nothing to graph yet" message="Add children, friends, or tags to create the first graph view." />
+          <View style={styles.emptyWrap}>
+            <EmptyState title="Nothing to graph yet" message="Add children, friends, or tags to create the first graph view." />
+          </View>
         ) : (
-          <>
-            <View
-              style={styles.graphShell}
-              {...wheelProps}
-              onStartShouldSetResponder={() => true}
-              onMoveShouldSetResponder={() => true}
-              onResponderGrant={(event) => {
-                dragStart.current = {
-                  pageX: event.nativeEvent.pageX,
-                  pageY: event.nativeEvent.pageY,
-                  x: viewport.x,
-                  y: viewport.y
-                };
-              }}
-              onResponderMove={(event) => {
-                if (!dragStart.current) return;
-                const dx = ((event.nativeEvent.pageX - dragStart.current.pageX) * pointerScale) / viewport.scale;
-                const dy = ((event.nativeEvent.pageY - dragStart.current.pageY) * pointerScale) / viewport.scale;
-                setConstrainedViewport({
-                  scale: viewport.scale,
-                  x: dragStart.current.x + dx,
-                  y: dragStart.current.y + dy
-                });
-              }}
-              onResponderRelease={() => {
-                dragStart.current = null;
-              }}
-              onResponderTerminate={() => {
-                dragStart.current = null;
-              }}
-            >
-                <Svg width="100%" height="100%" viewBox={`0 0 ${graph.width} ${graph.height}`}>
-                  <Defs>
-                    {graph.clusters.map((cluster) => (
-                      <RadialGradient
-                        key={cluster.id}
-                        id={`gradient-${cluster.id}`}
-                        cx={cluster.x}
-                        cy={cluster.y}
-                        r={cluster.radius * 1.35}
-                        gradientUnits="userSpaceOnUse"
-                      >
-                        <Stop offset="0%" stopColor={cluster.color} stopOpacity="0.34" />
-                        <Stop offset="58%" stopColor={cluster.color} stopOpacity="0.14" />
-                        <Stop offset="100%" stopColor="#F3F7FC" stopOpacity="0.02" />
-                      </RadialGradient>
-                    ))}
-                  </Defs>
-                  <G transform={`scale(${viewport.scale}) translate(${viewport.x} ${viewport.y})`}>
-                  {graph.clusters.map((cluster) => (
-                    <G key={cluster.id}>
-                      <Path
-                        d={cluster.path}
-                        fill={`url(#gradient-${cluster.id})`}
-                      />
-                    </G>
-                  ))}
+          <Svg width="100%" height="100%" viewBox={`0 0 ${graph.width} ${graph.height}`}>
+            <Defs>
+              {graph.clusters.map((cluster) => (
+                <RadialGradient
+                  key={cluster.id}
+                  id={`gradient-${cluster.id}`}
+                  cx={cluster.x}
+                  cy={cluster.y}
+                  r={cluster.radius * 1.35}
+                  gradientUnits="userSpaceOnUse"
+                >
+                  <Stop offset="0%" stopColor={cluster.color} stopOpacity="0.34" />
+                  <Stop offset="58%" stopColor={cluster.color} stopOpacity="0.14" />
+                  <Stop offset="100%" stopColor="#F3F7FC" stopOpacity="0.02" />
+                </RadialGradient>
+              ))}
+            </Defs>
 
-                  {graph.edges.map((edge) => {
-                    const from = graph.nodes.find((node) => node.id === edge.from);
-                    const to = graph.nodes.find((node) => node.id === edge.to);
-                    if (!from || !to) return null;
-                    const isSelected = selectedNodeId === from.id || selectedNodeId === to.id;
-                    return (
-                      <Line
-                        key={edge.id}
-                        x1={from.x}
-                        y1={from.y}
-                        x2={to.x}
-                        y2={to.y}
-                        stroke={colors.slate}
-                        strokeWidth={isSelected ? 2 : 1}
-                        opacity={isSelected ? 0.5 : 0.1}
-                      />
-                    );
-                  })}
+            <G transform={`scale(${viewport.scale}) translate(${viewport.x} ${viewport.y})`}>
+              {graph.clusters.map((cluster) => (
+                <G key={cluster.id}>
+                  <Path d={cluster.path} fill={`url(#gradient-${cluster.id})`} />
+                </G>
+              ))}
 
-                  {graph.nodes.map((node) => (
-                    <GraphNodeGlyph
-                      key={node.id}
-                      node={node}
-                      selected={node.id === selectedNodeId}
-                      onPress={() => {
-                        setSelectedNodeId(node.id);
-                        if (!selectedChild && node.kind === "child") {
-                          setSelectedChildId(node.id);
-                        }
-                      }}
-                    />
-                  ))}
-                  </G>
-                </Svg>
-            </View>
-            {selectedNode ? (
-              <Text style={styles.selectionText}>
-                Selected: {selectedNode.subtitle ? `${selectedNode.subtitle} (${selectedNode.label})` : selectedNode.label}
-              </Text>
-            ) : null}
-          </>
+              {graph.edges.map((edge) => {
+                const from = graph.nodes.find((node) => node.id === edge.from);
+                const to = graph.nodes.find((node) => node.id === edge.to);
+                if (!from || !to) return null;
+                const isSelected = selectedNodeId === from.id || selectedNodeId === to.id;
+                return (
+                  <Line
+                    key={edge.id}
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                    stroke={colors.slate}
+                    strokeWidth={isSelected ? 2 : 1}
+                    opacity={isSelected ? 0.42 : 0.07}
+                  />
+                );
+              })}
+
+              {graph.nodes
+                .filter((node) => node.kind !== "tag")
+                .map((node) => (
+                  <GraphNodeGlyph
+                    key={node.id}
+                    node={node}
+                    selected={node.id === selectedNodeId}
+                    onPress={() => {
+                      setSelectedNodeId(node.id);
+                      if (!selectedChild && node.kind === "child") {
+                        setSelectedChildId(node.id);
+                      }
+                    }}
+                  />
+                ))}
+
+              {graph.clusters.map((cluster) => (
+                <G key={`${cluster.id}-label`} onPress={() => setSelectedNodeId(cluster.id.replace("cluster-", ""))}>
+                  <Rect
+                    x={cluster.labelX}
+                    y={cluster.labelY}
+                    width={cluster.labelWidth}
+                    height={28}
+                    rx={8}
+                    fill={cluster.color}
+                    opacity={0.94}
+                  />
+                  <SvgText
+                    x={cluster.labelX + cluster.labelWidth / 2}
+                    y={cluster.labelY + 18}
+                    textAnchor="middle"
+                    fontSize="12"
+                    fontWeight="800"
+                    fill="white"
+                  >
+                    {cluster.label}
+                  </SvgText>
+                </G>
+              ))}
+            </G>
+          </Svg>
         )}
-      </SectionCard>
 
-      <SectionCard title="Options" subtitle="Keep the canvas bounded, then choose whose network to inspect.">
-        <View style={styles.row}>
-          <Chip
+        <View style={styles.graphHud}>
+          <Text style={styles.modeLabel}>
+            {selectedChild ? `${selectedChild.name}'s network` : "All kids"}
+          </Text>
+          {selectedNode ? (
+            <Text style={styles.selectionText} numberOfLines={1}>
+              {selectedNode.subtitle ? selectedNode.subtitle : selectedNode.label}
+            </Text>
+          ) : null}
+        </View>
+
+        <View style={styles.selector}>
+          <SelectorPill
             label="All kids"
             selected={!selectedChildId}
             onPress={() => {
@@ -200,21 +227,32 @@ export default function GraphScreen() {
             }}
           />
           {data.children.map((child) => (
-            <Chip
+            <SelectorPill
               key={child.id}
               label={child.name}
               selected={selectedChildId === child.id}
-              onPress={() => {
-                setSelectedChildId(child.id);
-                setSelectedNodeId(undefined);
-              }}
+              onPress={() => setSelectedChildId(child.id)}
             />
           ))}
         </View>
-      </SectionCard>
+      </View>
     </Screen>
   );
 }
+
+const SelectorPill = ({
+  label,
+  selected,
+  onPress
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) => (
+  <Pressable onPress={onPress} style={[styles.selectorPill, selected && styles.selectorPillSelected]}>
+    <Text style={[styles.selectorLabel, selected && styles.selectorLabelSelected]}>{label}</Text>
+  </Pressable>
+);
 
 const GraphNodeGlyph = ({
   node,
@@ -225,8 +263,7 @@ const GraphNodeGlyph = ({
   selected: boolean;
   onPress: () => void;
 }) => {
-  const fill = node.kind === "friend" ? graphColors.friend : graphColors[node.kind];
-  const textColor = node.kind === "tag" ? colors.ink : "white";
+  const fill = graphColors[node.kind as keyof typeof graphColors] ?? colors.ink;
 
   return (
     <G onPress={onPress} opacity={node.muted ? 0.48 : 1}>
@@ -235,7 +272,6 @@ const GraphNodeGlyph = ({
         cy={node.y}
         r={node.radius + (selected ? 4 : 0)}
         fill={fill}
-        opacity={node.kind === "tag" ? 0.9 : 1}
         stroke={selected ? colors.ink : "white"}
         strokeWidth={selected ? 3 : 1}
       />
@@ -245,7 +281,7 @@ const GraphNodeGlyph = ({
         textAnchor="middle"
         fontSize={node.kind === "friend" ? "10" : "11"}
         fontWeight="800"
-        fill={textColor}
+        fill="white"
       >
         {node.label}
       </SvgText>
@@ -273,21 +309,68 @@ const constrainViewport = (
 };
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8
+  screen: {
+    padding: 0,
+    gap: 0
   },
-  graphShell: {
-    height: 430,
-    borderRadius: 18,
-    overflow: "hidden",
+  graphViewport: {
+    flex: 1,
     backgroundColor: "#F3F7FC",
-    borderWidth: 1,
-    borderColor: colors.border
+    overflow: "hidden"
+  },
+  emptyWrap: {
+    flex: 1,
+    justifyContent: "center",
+    padding: spacing.md
+  },
+  graphHud: {
+    position: "absolute",
+    top: spacing.sm,
+    left: spacing.sm,
+    right: spacing.sm,
+    pointerEvents: "none" as never
+  },
+  modeLabel: {
+    color: colors.ink,
+    fontWeight: "800"
   },
   selectionText: {
     color: colors.slate,
-    fontWeight: "700"
+    fontSize: 12,
+    fontWeight: "700",
+    marginTop: 2
+  },
+  selector: {
+    position: "absolute",
+    left: spacing.sm,
+    right: spacing.sm,
+    bottom: spacing.sm,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    padding: 8,
+    borderRadius: 18,
+    backgroundColor: "rgba(250, 251, 253, 0.88)",
+    borderWidth: 1,
+    borderColor: colors.border
+  },
+  selectorPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: colors.chip,
+    borderWidth: 1,
+    borderColor: colors.border
+  },
+  selectorPillSelected: {
+    backgroundColor: colors.sky,
+    borderColor: colors.sky
+  },
+  selectorLabel: {
+    color: colors.ink,
+    fontWeight: "800"
+  },
+  selectorLabelSelected: {
+    color: "white"
   }
 });
