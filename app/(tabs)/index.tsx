@@ -4,10 +4,8 @@ import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "r
 
 import { EmptyState } from "@/components/EmptyState";
 import { EntityRow } from "@/components/EntityRow";
-import { KidLinksButton } from "@/components/KidLinksButton";
 import { LoadingView } from "@/components/LoadingView";
 import { Screen } from "@/components/Screen";
-import { SectionCard } from "@/components/SectionCard";
 import { useAppStore } from "@/hooks/useAppStore";
 import { colors } from "@/theme/colors";
 import { getFamilyPalette } from "@/theme/familyColors";
@@ -16,7 +14,7 @@ import { spacing } from "@/theme/spacing";
 const kidsBanner = require("../../assets/images/kidlinks-family-network.png");
 
 export default function KidsHomeScreen() {
-  const { isReady, getNetworkSummary, refreshContacts, resetData } = useAppStore();
+  const { isReady, getNetworkSummary } = useAppStore();
 
   if (!isReady) {
     return <LoadingView />;
@@ -68,12 +66,6 @@ export default function KidsHomeScreen() {
         )}
       </View>
 
-      <SectionCard title="Dev Tools" subtitle="Utilities for local testing while the app is still an MVP.">
-        <View style={styles.actions}>
-          <KidLinksButton label="Refresh Contacts" kind="secondary" onPress={refreshContacts} />
-          <KidLinksButton label="Reset Seed Data" kind="secondary" onPress={resetData} />
-        </View>
-      </SectionCard>
     </Screen>
   );
 }
@@ -114,9 +106,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sky
   },
   list: {
-    gap: spacing.sm
-  },
-  actions: {
     gap: spacing.sm
   }
 });

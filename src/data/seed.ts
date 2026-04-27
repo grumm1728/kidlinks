@@ -1,7 +1,6 @@
 import type { AppData, Friend, ParentLink, Tag } from "@/types/models";
 
 const tags: Tag[] = [
-  { id: "tag-school", name: "Lincoln Elementary", category: "school" },
   { id: "tag-daycare", name: "Daycare", category: "other" },
   { id: "tag-kindergarten", name: "Kindergarten", category: "class" },
   { id: "tag-aftercare", name: "Aftercare", category: "activity" },
@@ -28,43 +27,43 @@ const ellaFriendGroups: Array<{
   {
     key: "kindergarten",
     names: ["Zoe Kim", "Noah Patel", "Emma Wilson", "Liam Chen", "Harper Davis", "Ethan Moore", "Isabella Cruz", "Mason Clark"],
-    tagIds: ["tag-kindergarten", "tag-school"],
+    tagIds: ["tag-kindergarten"],
     note: "Kindergarten friend at Lincoln Elementary."
   },
   {
     key: "kindergarten-aftercare",
     names: ["Grace Young", "Henry Adams"],
-    tagIds: ["tag-kindergarten", "tag-aftercare", "tag-school"],
+    tagIds: ["tag-kindergarten", "tag-aftercare"],
     note: "Kindergarten friend who also overlapped with aftercare."
   },
   {
     key: "aftercare",
     names: ["Ruby Rivera", "Jack Turner", "Chloe Bennett", "Owen Price", "Nora Hayes"],
-    tagIds: ["tag-aftercare", "tag-school"],
+    tagIds: ["tag-aftercare"],
     note: "Additional aftercare friend."
   },
   {
     key: "first-grade",
     names: ["Amelia Foster", "Benjamin Hill", "Lily Ward", "Caleb Ross", "Aria Coleman", "Wyatt Morgan", "Ella Murphy", "Julian Bell"],
-    tagIds: ["tag-first-grade", "tag-school"],
+    tagIds: ["tag-first-grade"],
     note: "New first grade friend."
   },
   {
     key: "first-grade-aftercare",
     names: ["Violet Cox", "Miles Perry"],
-    tagIds: ["tag-first-grade", "tag-aftercare", "tag-school"],
+    tagIds: ["tag-first-grade", "tag-aftercare"],
     note: "New first grade friend who also overlapped with aftercare."
   },
   {
     key: "second-grade",
     names: ["Samantha Long", "Theo Bryant", "Hannah Cooper", "Nathan Bailey", "Claire Hughes", "Eli Watson", "Audrey Flores"],
-    tagIds: ["tag-second-grade", "tag-school"],
+    tagIds: ["tag-second-grade"],
     note: "New second grade friend."
   },
   {
     key: "second-grade-aftercare",
     names: ["Finn Simmons"],
-    tagIds: ["tag-second-grade", "tag-aftercare", "tag-school"],
+    tagIds: ["tag-second-grade", "tag-aftercare"],
     note: "New second grade friend who also overlapped with aftercare."
   }
 ];
@@ -92,7 +91,7 @@ const maxFriends: Friend[] = [
     name: "Noah Patel",
     notes: "Shared friend who overlaps with Ella and Max through the neighborhood.",
     childIds: ["child-ella", "child-max"],
-    tagIds: ["tag-kindergarten", "tag-neighborhood", "tag-carpool", "tag-school"]
+    tagIds: ["tag-kindergarten", "tag-neighborhood", "tag-carpool"]
   }
 ];
 

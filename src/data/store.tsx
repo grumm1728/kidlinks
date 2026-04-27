@@ -4,6 +4,7 @@ import { createContext, useEffect, useMemo, useState } from "react";
 import { createId, LocalRelationshipRepository } from "@/data/repository";
 import { contactsAdapter } from "@/services/contacts";
 import type { ChildFormValues, FriendFormValues, ParentFormValues } from "@/types/forms";
+import type { TagCategory } from "@/types/models";
 import type {
   AppData,
   Child,
@@ -22,6 +23,8 @@ interface AppStoreValue {
   addChild: (values: ChildFormValues) => Promise<Child>;
   addFriend: (values: FriendFormValues) => Promise<Friend>;
   addParentLink: (values: ParentFormValues) => Promise<ParentLink>;
+  addTag: (name: string, category: TagCategory) => Promise<Tag>;
+  deleteTag: (tagId: string) => Promise<void>;
   getChild: (childId: string) => Child | undefined;
   getFriend: (friendId: string) => Friend | undefined;
   getParentLink: (parentLinkId: string) => ParentLink | undefined;
@@ -139,6 +142,24 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
     return parentLink;
   };
 
+  const addTag = async (name: string, category: TagCategory) => {
+    const tag: Tag = {
+      id: createId("tag"),
+      name: name.trim(),
+      category
+    };
+    await persist({ ...data, tags: [...data.tags, tag] });
+    return tag;
+  };
+
+  const deleteTag = async (tagId: string) => {
+    const isInUse = data.friends.some((friend) => friend.tagIds.includes(tagId));
+    if (isInUse) {
+      return;
+    }
+    await persist({ ...data, tags: data.tags.filter((tag) => tag.id !== tagId) });
+  };
+
   const refreshContacts = async () => {
     const refreshedContacts = await contactsAdapter.refreshContacts();
     const nextLinks = data.parentLinks.map((link) => {
@@ -177,6 +198,8 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
       addChild,
       addFriend,
       addParentLink,
+      addTag,
+      deleteTag,
       getChild: (childId) => data.children.find((child) => child.id === childId),
       getFriend: (friendId) => data.friends.find((friend) => friend.id === friendId),
       getParentLink: (parentLinkId) =>

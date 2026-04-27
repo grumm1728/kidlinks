@@ -1,9 +1,8 @@
 import { useLocalSearchParams, router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Text } from "react-native";
 
-import { Chip } from "@/components/Chip";
+import { CompactListHeader, FriendCompactRow } from "@/components/CompactRows";
 import { EmptyState } from "@/components/EmptyState";
-import { EntityRow } from "@/components/EntityRow";
 import { KidLinksButton } from "@/components/KidLinksButton";
 import { Screen } from "@/components/Screen";
 import { SectionCard } from "@/components/SectionCard";
@@ -53,42 +52,25 @@ export default function ChildDetailScreen() {
             message="Add a friend record first. You can leave parent details unknown and fill them in later."
           />
         ) : (
-          friends.map((friend) => {
-            const parentCount = getParentsForFriend(friend.id).length;
-            const tags = getTagsForFriend(friend);
-            return (
-              <EntityRow
-                key={friend.id}
-                title={friend.name}
-                subtitle={friend.notes}
-                meta={parentCount === 0 ? "0 grownups listed" : `${parentCount} grownups`}
-                metaTone={parentCount === 0 ? "danger" : "default"}
-                accentColor={familyPalette.accent}
-                backgroundColor={familyPalette.tint}
-                detail={
-                  tags.length > 0 ? (
-                    <View style={styles.tags}>
-                      {tags.map((tag) => (
-                        <Chip key={tag.id} label={tag.name} />
-                      ))}
-                    </View>
-                  ) : null
-                }
-                onPress={() => router.push(`/friend/${friend.id}`)}
-              />
-            );
-          })
+          <>
+            <CompactListHeader label="Friend" metric="Grownups" />
+            {friends.map((friend) => {
+              const parentCount = getParentsForFriend(friend.id).length;
+              const tags = getTagsForFriend(friend);
+              return (
+                <FriendCompactRow
+                  key={friend.id}
+                  friend={friend}
+                  tags={tags}
+                  grownupCount={parentCount}
+                  accentColor={familyPalette.accent}
+                  backgroundColor={familyPalette.tint}
+                />
+              );
+            })}
+          </>
         )}
       </SectionCard>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  tags: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    paddingTop: 4
-  }
-});
