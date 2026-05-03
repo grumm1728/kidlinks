@@ -14,8 +14,12 @@ export default function RootLayout() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="kids/add" options={{ title: "Add Child" }} />
+          <Stack.Screen name="kids/edit" options={{ title: "Edit Child" }} />
           <Stack.Screen name="friends/add" options={{ title: "Add Friend" }} />
+          <Stack.Screen name="friends/edit" options={{ title: "Edit Friend" }} />
           <Stack.Screen name="parents/add" options={{ title: "Add Parent" }} />
+          <Stack.Screen name="parents/edit" options={{ title: "Edit Parent" }} />
+          <Stack.Screen name="tags/edit" options={{ title: "Edit Tag" }} />
           <Stack.Screen name="child/[id]" options={{ title: "Child Network" }} />
           <Stack.Screen name="friend/[id]" options={{ title: "Friend Detail" }} />
           <Stack.Screen name="parent/[id]" options={{ title: "Parent Overlay" }} />

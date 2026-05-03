@@ -26,6 +26,19 @@ npm install
 npm run web
 ```
 
+## Checks
+
+```bash
+npm run typecheck
+npm run check:seed
+```
+
+Manual QA lives in `docs/manual-qa.md`.
+
+## Dependency Notes
+
+Do not use `npm audit fix --force` for routine Expo audit warnings. It can move Expo packages across incompatible SDK versions. Prefer targeted Expo upgrades when the native/runtime stack is ready.
+
 ## Native-Later TODOs
 
 - Swap the mock contacts adapter for a native Apple Contacts implementation

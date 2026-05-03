@@ -67,6 +67,7 @@ interface SimLink {
 const graphWidth = 720;
 const graphHeight = 480;
 const tagColors = ["#1E78FF", "#14B37D", "#F46F52", "#D5A63D", "#8C6CE6", "#2C9AB7", "#E05A8A"];
+const multiTagClusterColor = "#64748B";
 
 export const buildKidsOverviewGraph = ({
   children,
@@ -146,7 +147,15 @@ export const buildChildTagForceGraph = ({
   const childFriends = friends.filter((friend) => friend.childIds.includes(child.id));
   const visibleTags = tags.filter((tag) => childFriends.some((friend) => friend.tagIds.includes(tag.id)));
   const tagCounts = new Map(visibleTags.map((tag) => [tag.id, childFriends.filter((friend) => friend.tagIds.includes(tag.id)).length]));
-  const anchors = createTagAnchors(visibleTags.length);
+  const overlapCounts = getTagOverlapCounts(visibleTags, childFriends);
+  const multiTagFriends = childFriends.filter((friend) =>
+    friend.tagIds.filter((tagId) => visibleTags.some((tag) => tag.id === tagId)).length >= 3
+  );
+  const anchors = createTagAnchors(visibleTags, tagCounts, overlapCounts, multiTagFriends.length);
+  const multiTagCenter = {
+    x: graphWidth / 2,
+    y: graphHeight / 2
+  };
 
   const nodes: SimNode[] = [
     ...visibleTags.map((tag, index) => {
@@ -160,25 +169,27 @@ export const buildChildTagForceGraph = ({
         y: anchors[index].y,
         fx: anchors[index].x,
         fy: anchors[index].y,
-        radius: 24 + Math.min(count, 16) * 1.35
+        radius: 10
       };
     }),
     ...childFriends.map((friend, index) => {
-      const linkedAnchors = friend.tagIds
+      const visibleFriendTagIds = friend.tagIds.filter((tagId) => visibleTags.some((tag) => tag.id === tagId));
+      const linkedAnchors = visibleFriendTagIds
         .map((tagId) => visibleTags.findIndex((tag) => tag.id === tagId))
         .filter((tagIndex) => tagIndex >= 0)
         .map((tagIndex) => anchors[tagIndex]);
-      const target = averagePoint(linkedAnchors) ?? {
+      const target = visibleFriendTagIds.length >= 3 ? multiTagCenter : averagePoint(linkedAnchors) ?? {
         x: graphWidth / 2,
         y: graphHeight / 2
       };
+      const jitterRadius = visibleFriendTagIds.length === 1 ? 44 : visibleFriendTagIds.length === 2 ? 28 : 38;
       return {
         id: friend.id,
         label: friendInitials(friend.name),
         subtitle: friend.name,
         kind: "friend" as const,
-        x: target.x + Math.cos(index * 1.9) * 24,
-        y: target.y + Math.sin(index * 1.9) * 24,
+        x: target.x + Math.cos(index * 2.17) * jitterRadius,
+        y: target.y + Math.sin(index * 2.17) * jitterRadius,
         targetX: target.x,
         targetY: target.y,
         radius: 12
@@ -209,11 +220,11 @@ export const buildChildTagForceGraph = ({
         })
         .strength(0.5)
     )
-    .force("charge", forceManyBody<SimNode>().strength((node) => (node.kind === "tag" ? -180 : -24)))
+    .force("charge", forceManyBody<SimNode>().strength((node) => (node.kind === "tag" ? -22 : -18)))
     .force("collide", forceCollide<SimNode>().radius((node) => node.radius + 7).strength(0.85))
     .force("center", forceCenter(graphWidth / 2, graphHeight / 2).strength(0.02))
-    .force("x", forceX<SimNode>((node) => node.targetX ?? node.x).strength((node) => (node.kind === "friend" ? 0.08 : 0.02)))
-    .force("y", forceY<SimNode>((node) => node.targetY ?? node.y).strength((node) => (node.kind === "friend" ? 0.08 : 0.02)))
+    .force("x", forceX<SimNode>((node) => node.targetX ?? node.x).strength((node) => (node.kind === "friend" ? 0.24 : 0.02)))
+    .force("y", forceY<SimNode>((node) => node.targetY ?? node.y).strength((node) => (node.kind === "friend" ? 0.24 : 0.02)))
     .stop()
     .tick(220);
 
@@ -226,7 +237,8 @@ export const buildChildTagForceGraph = ({
   const clusters = visibleTags.map((tag, index) => {
     const node = boundedNodes.find((item) => item.id === tag.id);
     const count = tagCounts.get(tag.id) ?? 0;
-    const radius = 52 + Math.min(count, 18) * 5;
+    const sharedStrength = getTagSharedStrength(tag.id, overlapCounts);
+    const radius = 70 + Math.min(count, 18) * 5.8 + Math.min(sharedStrength, 10) * 2.5;
     const x = node?.x ?? anchors[index].x;
     const y = node?.y ?? anchors[index].y;
     const label = tidyTagLabel(tag.name);
@@ -246,20 +258,77 @@ export const buildChildTagForceGraph = ({
     };
   });
 
+  if (multiTagFriends.length > 0) {
+    const label = "3+ contexts";
+    const labelWidth = getLabelWidth(label);
+    const radius = 58 + Math.min(multiTagFriends.length, 10) * 6;
+    clusters.push({
+      id: "cluster-multi-tag",
+      label,
+      x: multiTagCenter.x,
+      y: multiTagCenter.y,
+      radius,
+      path: createBlobPath(multiTagCenter.x, multiTagCenter.y, radius, visibleTags.length + 2),
+      labelX: clamp(multiTagCenter.x - labelWidth / 2, 16, graphWidth - labelWidth - 16),
+      labelY: clamp(multiTagCenter.y - radius * 0.82, 16, graphHeight - 34),
+      labelWidth,
+      color: multiTagClusterColor,
+      opacity: 0.1
+    });
+  }
+
   return { nodes: boundedNodes, edges, clusters, width: graphWidth, height: graphHeight };
 };
 
-const createTagAnchors = (count: number) => {
+const createTagAnchors = (
+  tags: Tag[],
+  tagCounts: Map<string, number>,
+  overlapCounts: Map<string, number>,
+  multiContextCount: number
+) => {
   const center = { x: graphWidth / 2, y: graphHeight / 2 };
-  const radiusX = 230;
-  const radiusY = 150;
-  return Array.from({ length: count }, (_, index) => {
-    const angle = -Math.PI / 2 + (Math.PI * 2 * index) / Math.max(count, 1);
+  const radiusX = 250;
+  const radiusY = 165;
+  const anchorNodes = tags.map((tag, index) => {
+    const angle = -Math.PI / 2 + (Math.PI * 2 * index) / Math.max(tags.length, 1);
     return {
+      id: tag.id,
       x: center.x + Math.cos(angle) * radiusX,
-      y: center.y + Math.sin(angle) * radiusY
+      y: center.y + Math.sin(angle) * radiusY,
+      radius: 70 + Math.min(tagCounts.get(tag.id) ?? 0, 18) * 5.8
     };
   });
+
+  const overlapLinks: Array<{ source: string; target: string; count: number }> = [];
+  for (let start = 0; start < tags.length; start += 1) {
+    for (let end = start + 1; end < tags.length; end += 1) {
+      const count = overlapCounts.get(getPairKey(tags[start].id, tags[end].id)) ?? 0;
+      if (count > 0) {
+        overlapLinks.push({ source: tags[start].id, target: tags[end].id, count });
+      }
+    }
+  }
+
+  forceSimulation(anchorNodes)
+    .force(
+      "overlap",
+      forceLink<typeof anchorNodes[number], { source: string | typeof anchorNodes[number]; target: string | typeof anchorNodes[number]; count: number }>(overlapLinks)
+        .id((node) => node.id)
+        .distance((link) => Math.max(128, 250 - link.count * 28 + multiContextCount * 10))
+        .strength((link) => Math.min(0.42, 0.1 + link.count * 0.09) / (1 + multiContextCount * 0.18))
+    )
+    .force("charge", forceManyBody<typeof anchorNodes[number]>().strength(-185 - multiContextCount * 10))
+    .force("collide", forceCollide<typeof anchorNodes[number]>().radius((node) => node.radius * 0.5).strength(0.45))
+    .force("center", forceCenter(center.x, center.y).strength(0.08))
+    .force("x", forceX<typeof anchorNodes[number]>(center.x).strength(0.018))
+    .force("y", forceY<typeof anchorNodes[number]>(center.y).strength(0.018))
+    .stop()
+    .tick(180);
+
+  return anchorNodes.map((node) => ({
+    x: clamp(node.x, 82, graphWidth - 82),
+    y: clamp(node.y, 72, graphHeight - 72)
+  }));
 };
 
 const averagePoint = (points: Array<{ x: number; y: number }>) => {
@@ -299,6 +368,33 @@ const friendInitials = (name: string) =>
 
 const getLabelWidth = (label: string) =>
   Math.max(42, Math.min(124, label.length * 8 + 18));
+
+const getPairKey = (firstId: string, secondId: string) =>
+  [firstId, secondId].sort().join("|");
+
+const getTagOverlapCounts = (tags: Tag[], friends: Friend[]) => {
+  const overlaps = new Map<string, number>();
+  friends.forEach((friend) => {
+    const friendTagIds = friend.tagIds.filter((tagId) => tags.some((tag) => tag.id === tagId));
+    for (let start = 0; start < friendTagIds.length; start += 1) {
+      for (let end = start + 1; end < friendTagIds.length; end += 1) {
+        const key = getPairKey(friendTagIds[start], friendTagIds[end]);
+        overlaps.set(key, (overlaps.get(key) ?? 0) + 1);
+      }
+    }
+  });
+  return overlaps;
+};
+
+const getTagSharedStrength = (tagId: string, overlaps: Map<string, number>) => {
+  let strength = 0;
+  overlaps.forEach((count, key) => {
+    if (key.split("|").includes(tagId)) {
+      strength += count;
+    }
+  });
+  return strength;
+};
 
 const createBlobPath = (x: number, y: number, radius: number, seed: number) => {
   const pointCount = 10;

@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase"
   },
   metricHeader: {
-    width: 72,
+    width: 88,
     color: colors.slate,
     fontSize: 12,
     fontWeight: "800",
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     fontSize: 13
   },
   metricCell: {
-    width: 72,
+    width: 88,
     alignItems: "center",
     justifyContent: "center"
   },

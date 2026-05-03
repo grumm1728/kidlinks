@@ -24,6 +24,10 @@ interface AppStoreValue {
   addFriend: (values: FriendFormValues) => Promise<Friend>;
   addParentLink: (values: ParentFormValues) => Promise<ParentLink>;
   addTag: (name: string, category: TagCategory) => Promise<Tag>;
+  updateChild: (childId: string, values: ChildFormValues) => Promise<Child | undefined>;
+  updateFriend: (friendId: string, values: FriendFormValues) => Promise<Friend | undefined>;
+  updateParentLink: (parentLinkId: string, values: ParentFormValues) => Promise<ParentLink | undefined>;
+  updateTag: (tagId: string, name: string, category: TagCategory) => Promise<Tag | undefined>;
   deleteTag: (tagId: string) => Promise<void>;
   getChild: (childId: string) => Child | undefined;
   getFriend: (friendId: string) => Friend | undefined;
@@ -76,16 +80,22 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
 
   const addFriend = async (values: FriendFormValues) => {
     const nextTags = [...data.tags];
+    const selectedTagIds = [...values.selectedExistingTagIds];
     if (values.newTagName.trim()) {
-      nextTags.push({
-        id: createId("tag"),
-        name: values.newTagName.trim(),
-        category: values.newTagCategory
-      });
+      const normalizedNewTagName = values.newTagName.trim().toLowerCase();
+      const existingTag = nextTags.find((tag) => tag.name.trim().toLowerCase() === normalizedNewTagName);
+      if (existingTag) {
+        selectedTagIds.push(existingTag.id);
+      } else {
+        const tag: Tag = {
+          id: createId("tag"),
+          name: values.newTagName.trim(),
+          category: values.newTagCategory
+        };
+        nextTags.push(tag);
+        selectedTagIds.push(tag.id);
+      }
     }
-    const newlyCreatedTagIds = nextTags
-      .filter((tag) => !data.tags.some((existing) => existing.id === tag.id))
-      .map((tag) => tag.id);
 
     const friend: Friend = {
       id: createId("friend"),
@@ -93,7 +103,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
       childIds: values.childIds,
       notes: values.notes.trim() || undefined,
       siblingGroupLabel: values.siblingGroupLabel.trim() || undefined,
-      tagIds: [...values.selectedExistingTagIds, ...newlyCreatedTagIds]
+      tagIds: Array.from(new Set(selectedTagIds))
     };
 
     await persist({
@@ -143,6 +153,10 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
   };
 
   const addTag = async (name: string, category: TagCategory) => {
+    const normalizedName = name.trim().toLowerCase();
+    const existing = data.tags.find((tag) => tag.name.trim().toLowerCase() === normalizedName);
+    if (existing) return existing;
+
     const tag: Tag = {
       id: createId("tag"),
       name: name.trim(),
@@ -150,6 +164,122 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
     };
     await persist({ ...data, tags: [...data.tags, tag] });
     return tag;
+  };
+
+  const updateChild = async (childId: string, values: ChildFormValues) => {
+    let updatedChild: Child | undefined;
+    const children = data.children.map((child) => {
+      if (child.id !== childId) return child;
+      updatedChild = {
+        ...child,
+        name: values.name.trim(),
+        nickname: values.nickname.trim() || undefined,
+        school: values.school.trim() || undefined
+      };
+      return updatedChild;
+    });
+    if (!updatedChild || !updatedChild.name) return undefined;
+    await persist({ ...data, children });
+    return updatedChild;
+  };
+
+  const updateFriend = async (friendId: string, values: FriendFormValues) => {
+    if (!values.name.trim() || values.childIds.length === 0) return undefined;
+    const nextTags = [...data.tags];
+    const normalizedNewTagName = values.newTagName.trim().toLowerCase();
+    let newTagId: string | undefined;
+    if (normalizedNewTagName) {
+      const existingTag = nextTags.find((tag) => tag.name.trim().toLowerCase() === normalizedNewTagName);
+      if (existingTag) {
+        newTagId = existingTag.id;
+      } else {
+        const tag: Tag = {
+          id: createId("tag"),
+          name: values.newTagName.trim(),
+          category: values.newTagCategory
+        };
+        nextTags.push(tag);
+        newTagId = tag.id;
+      }
+    }
+
+    let updatedFriend: Friend | undefined;
+    const nextTagIds = Array.from(new Set([...values.selectedExistingTagIds, ...(newTagId ? [newTagId] : [])]));
+    const friends = data.friends.map((friend) => {
+      if (friend.id !== friendId) return friend;
+      updatedFriend = {
+        ...friend,
+        name: values.name.trim(),
+        childIds: values.childIds,
+        notes: values.notes.trim() || undefined,
+        siblingGroupLabel: values.siblingGroupLabel.trim() || undefined,
+        tagIds: nextTagIds
+      };
+      return updatedFriend;
+    });
+    if (!updatedFriend) return undefined;
+    await persist({ ...data, tags: nextTags, friends });
+    return updatedFriend;
+  };
+
+  const updateParentLink = async (parentLinkId: string, values: ParentFormValues) => {
+    let nextContacts = [...data.contacts];
+    let contactRefId = values.contactRefId || undefined;
+
+    if (values.mode === "linked" && !contactRefId && values.displayName.trim()) {
+      const contact: ContactRef = {
+        id: createId("contact"),
+        source: "mock",
+        fullName: values.displayName.trim(),
+        phoneNumbers: values.phone.trim() ? [values.phone.trim()] : [],
+        emails: values.email.trim() ? [values.email.trim()] : [],
+        lastSyncedAt: new Date().toISOString()
+      };
+      nextContacts = [...nextContacts, contact];
+      contactRefId = contact.id;
+    }
+
+    let updatedParentLink: ParentLink | undefined;
+    const parentLinks = data.parentLinks.map((parentLink) => {
+      if (parentLink.id !== parentLinkId) return parentLink;
+      updatedParentLink = {
+        ...parentLink,
+        friendId: values.friendId,
+        role: values.role,
+        contactRefId,
+        displayName: values.displayName.trim() || getContactLabel(contactRefId, nextContacts),
+        phone: values.phone.trim() || undefined,
+        email: values.email.trim() || undefined,
+        notes: values.notes.trim() || undefined,
+        householdGroupId: values.householdGroupId.trim() || undefined,
+        status: values.mode === "linked" ? "linked" : "placeholder"
+      };
+      return updatedParentLink;
+    });
+    if (!updatedParentLink) return undefined;
+    await persist({ ...data, contacts: nextContacts, parentLinks });
+    return updatedParentLink;
+  };
+
+  const updateTag = async (tagId: string, name: string, category: TagCategory) => {
+    const normalizedName = name.trim().toLowerCase();
+    if (!normalizedName) return undefined;
+    const duplicate = data.tags.find((tag) => tag.id !== tagId && tag.name.trim().toLowerCase() === normalizedName);
+    if (duplicate) return undefined;
+
+    let updatedTag: Tag | undefined;
+    const tags = data.tags.map((tag) => {
+      if (tag.id !== tagId) return tag;
+      updatedTag = {
+        ...tag,
+        name: name.trim(),
+        category
+      };
+      return updatedTag;
+    });
+    if (!updatedTag) return undefined;
+    await persist({ ...data, tags });
+    return updatedTag;
   };
 
   const deleteTag = async (tagId: string) => {
@@ -199,6 +329,10 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
       addFriend,
       addParentLink,
       addTag,
+      updateChild,
+      updateFriend,
+      updateParentLink,
+      updateTag,
       deleteTag,
       getChild: (childId) => data.children.find((child) => child.id === childId),
       getFriend: (friendId) => data.friends.find((friend) => friend.id === friendId),

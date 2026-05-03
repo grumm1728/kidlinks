@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -83,7 +84,7 @@ export default function SettingsScreen() {
                   icon="pricetag"
                   accentColor={palette.accent}
                   backgroundColor={palette.soft}
-                  onPress={() => undefined}
+                  onPress={() => router.push({ pathname: "/tags/edit" as never, params: { tagId: tag.id } })}
                 />
               </View>
               <Pressable

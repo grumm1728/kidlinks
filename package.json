@@ -8,7 +8,8 @@
     "web": "expo start --web",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:seed": "node scripts/check-seed-data.js"
   },
   "dependencies": {
     "@expo/vector-icons": "^14.1.0",

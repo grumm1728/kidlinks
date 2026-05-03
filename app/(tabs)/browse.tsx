@@ -1,6 +1,8 @@
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
+import { View } from "react-native";
 
+import { Chip } from "@/components/Chip";
 import { ChildCompactRow, CompactListHeader, FriendCompactRow, MetricCompactRow } from "@/components/CompactRows";
 import { EmptyState } from "@/components/EmptyState";
 import { Screen } from "@/components/Screen";
@@ -12,6 +14,8 @@ import { getFamilyPalette } from "@/theme/familyColors";
 export default function BrowseScreen() {
   const { data, getChild, getParentsForFriend, getTagsForFriend } = useAppStore();
   const [query, setQuery] = useState("");
+  const [attentionChildId, setAttentionChildId] = useState("");
+  const [attentionTagId, setAttentionTagId] = useState("");
 
   const normalized = query.trim().toLowerCase();
 
@@ -38,7 +42,13 @@ export default function BrowseScreen() {
     return { childMatches, friendMatches, tagMatches };
   }, [data.children, data.friends, data.tags, getChild, getTagsForFriend, normalized]);
 
-  const friendsMissingParents = browseMatches.friendMatches.filter((friend) => getParentsForFriend(friend.id).length === 0);
+  const friendsNeedingAttention = browseMatches.friendMatches.filter((friend) => {
+    const parents = getParentsForFriend(friend.id);
+    const missingOrPlaceholderOnly = parents.length === 0 || parents.every((parent) => parent.status !== "linked");
+    const childMatches = !attentionChildId || friend.childIds.includes(attentionChildId);
+    const tagMatches = !attentionTagId || friend.tagIds.includes(attentionTagId);
+    return missingOrPlaceholderOnly && childMatches && tagMatches;
+  });
   const hasAnyMatches =
     browseMatches.childMatches.length > 0 ||
     browseMatches.friendMatches.length > 0 ||
@@ -107,22 +117,35 @@ export default function BrowseScreen() {
         ))}
       </SectionCard>
 
-      <SectionCard title="Missing Parent Info" subtitle="Placeholder or empty spots stay visible so you can fill them in later.">
-        {friendsMissingParents.length === 0 ? (
-          <EmptyState title="Everything has at least one parent link" message="Nice. There are no friend records missing a parent/guardian entry right now." />
+      <SectionCard title="Needs Attention" subtitle="Use this as the weekly cleanup loop for missing or placeholder-only grownups.">
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <Chip label="All kids" selected={!attentionChildId} onPress={() => setAttentionChildId("")} />
+          {data.children.map((child) => (
+            <Chip key={child.id} label={child.name} selected={attentionChildId === child.id} onPress={() => setAttentionChildId(child.id)} />
+          ))}
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <Chip label="All tags" selected={!attentionTagId} onPress={() => setAttentionTagId("")} />
+          {data.tags.map((tag) => (
+            <Chip key={tag.id} label={tag.name} selected={attentionTagId === tag.id} onPress={() => setAttentionTagId(tag.id)} />
+          ))}
+        </View>
+        {friendsNeedingAttention.length === 0 ? (
+          <EmptyState title="No attention items" message="No matching friend records need grownup cleanup right now." />
         ) : (
           <>
             <CompactListHeader label="Friend" metric="Grownups" />
-            {friendsMissingParents.map((friend) => {
+            {friendsNeedingAttention.map((friend) => {
               const primaryChildIndex = data.children.findIndex((child) => child.id === friend.childIds[0]);
               const familyPalette = getFamilyPalette(friend.childIds[0] || friend.id, primaryChildIndex);
+              const grownupCount = getParentsForFriend(friend.id).length;
               return (
                 <FriendCompactRow
                   key={friend.id}
                   friend={friend}
                   subtitle={friend.childIds.map((childId) => getChild(childId)?.name).filter(Boolean).join(", ")}
                   tags={getTagsForFriend(friend)}
-                  grownupCount={0}
+                  grownupCount={grownupCount}
                   accentColor={familyPalette.accent}
                   backgroundColor={familyPalette.tint}
                 />

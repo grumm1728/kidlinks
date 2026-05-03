@@ -37,6 +37,7 @@ export default function ChildDetailScreen() {
       >
         <Text>{friends.length} friends in this network</Text>
         <KidLinksButton label="Add Friend" onPress={() => router.push({ pathname: "/friends/add", params: { childId: child.id } })} />
+        <KidLinksButton label="Edit Child" kind="secondary" onPress={() => router.push({ pathname: "/kids/edit" as never, params: { childId: child.id } })} />
       </SectionCard>
 
       <SectionCard

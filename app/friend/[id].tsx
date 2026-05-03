@@ -1,13 +1,17 @@
-import { useLocalSearchParams, router } from "expo-router";
-import { Text } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { StyleSheet, Text, View } from "react-native";
 
-import { Chip } from "@/components/Chip";
+import { CompactListHeader, MetricCompactRow } from "@/components/CompactRows";
 import { EmptyState } from "@/components/EmptyState";
 import { EntityRow } from "@/components/EntityRow";
 import { KidLinksButton } from "@/components/KidLinksButton";
 import { Screen } from "@/components/Screen";
 import { SectionCard } from "@/components/SectionCard";
+import { TagMarkers } from "@/components/TagMarkers";
 import { useAppStore } from "@/hooks/useAppStore";
+import { colors } from "@/theme/colors";
+import { getFamilyPalette } from "@/theme/familyColors";
+import { spacing } from "@/theme/spacing";
 
 export default function FriendDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -25,45 +29,128 @@ export default function FriendDetailScreen() {
   const linkedChildren = friend.childIds.map((childId) => getChild(childId)).filter(Boolean);
   const parentLinks = getParentsForFriend(friend.id);
   const tags = getTagsForFriend(friend);
+  const hasNoGrownups = parentLinks.length === 0;
+  const placeholderOnly = parentLinks.length > 0 && parentLinks.every((parent) => parent.status !== "linked");
 
   return (
     <Screen scroll>
-      <SectionCard title={friend.name} subtitle={friend.notes || "No relationship notes yet."}>
-        <KidLinksButton label="Add Parent Link" onPress={() => router.push({ pathname: "/parents/add", params: { friendId: friend.id } })} />
+      <SectionCard title={friend.name} subtitle={linkedChildren.map((child) => child?.name).filter(Boolean).join(", ") || "Friend"}>
+        <View style={styles.recallBlock}>
+          <Text style={styles.recallLabel}>How you know them</Text>
+          <Text style={styles.recallText}>
+            {friend.notes || "No recall notes yet. Add how your child knows this friend, where they overlap, or what came up about a playdate."}
+          </Text>
+          {tags.length > 0 ? <TagMarkers tags={tags} mode="chips" /> : null}
+        </View>
+
+        <View style={[styles.grownupSummary, hasNoGrownups ? styles.grownupMissing : styles.grownupReady]}>
+          <Text style={[styles.grownupNumber, hasNoGrownups && styles.grownupMissingText]}>{parentLinks.length}</Text>
+          <View style={styles.grownupCopy}>
+            <Text style={[styles.grownupTitle, hasNoGrownups && styles.grownupMissingText]}>
+              {parentLinks.length === 1 ? "grownup listed" : "grownups listed"}
+            </Text>
+            <Text style={styles.grownupHint}>
+              {hasNoGrownups
+                ? "Add a parent or guardian before planning."
+                : placeholderOnly
+                  ? "You have a placeholder. Link or create a contact when ready."
+                  : "Contact info is available below."}
+            </Text>
+          </View>
+        </View>
+
+        <KidLinksButton label={hasNoGrownups ? "Add Grownup" : "Add Another Grownup"} onPress={() => router.push({ pathname: "/parents/add", params: { friendId: friend.id } })} />
       </SectionCard>
 
-      <SectionCard title="Kids" subtitle="This friend can appear in multiple child networks.">
-        {linkedChildren.map((child) =>
-          child ? <EntityRow key={child.id} title={child.name} subtitle={child.school} onPress={() => router.push(`/child/${child.id}`)} /> : null
-        )}
-      </SectionCard>
-
-      <SectionCard title="Tags">
-        {tags.length === 0 ? (
-          <EmptyState title="No tags yet" message="Tags make later browsing and graph clustering much more useful." />
-        ) : (
-          <>
-            {tags.map((tag) => (
-              <Chip key={tag.id} label={`${tag.name} • ${tag.category}`} onPress={() => router.push(`/tag/${tag.id}`)} />
-            ))}
-          </>
-        )}
+      <SectionCard title="Kids" subtitle="Which of your kids know this friend.">
+        <CompactListHeader label="Child" metric="Link" />
+        {linkedChildren.map((child, index) => {
+          if (!child) return null;
+          const palette = getFamilyPalette(child.id, index);
+          return (
+            <MetricCompactRow
+              key={child.id}
+              title={child.name}
+              subtitle={child.school}
+              metric={1}
+              icon="person"
+              accentColor={palette.accent}
+              backgroundColor={palette.soft}
+              onPress={() => router.push(`/child/${child.id}`)}
+            />
+          );
+        })}
       </SectionCard>
 
       <SectionCard title="Parents And Guardians">
         {parentLinks.length === 0 ? (
-          <EmptyState title="No parent links yet" message="You can add a real contact later or start with a placeholder right now." />
+          <EmptyState title="No grownups yet" message="Add a parent or guardian record before you need to text about plans." />
         ) : (
           parentLinks.map((parent) => (
             <EntityRow
               key={parent.id}
               title={parent.displayName || parent.role}
-              subtitle={`${parent.role} • ${parent.status}${parent.notes ? ` • ${parent.notes}` : ""}`}
+              subtitle={`${parent.role} - ${parent.status}${parent.notes ? ` - ${parent.notes}` : ""}`}
+              meta="Open"
+              metaTone={parent.status === "placeholder" ? "danger" : "default"}
               onPress={() => router.push(`/parent/${parent.id}`)}
             />
           ))
         )}
       </SectionCard>
+
+      <SectionCard title="Maintenance">
+        <KidLinksButton label="Edit Friend" kind="secondary" onPress={() => router.push({ pathname: "/friends/edit" as never, params: { friendId: friend.id } })} />
+      </SectionCard>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  recallBlock: {
+    gap: spacing.sm
+  },
+  recallLabel: {
+    color: colors.slate,
+    fontSize: 12,
+    fontWeight: "800",
+    textTransform: "uppercase"
+  },
+  recallText: {
+    color: colors.ink,
+    lineHeight: 21
+  },
+  grownupSummary: {
+    borderRadius: 14,
+    padding: spacing.md,
+    flexDirection: "row",
+    gap: spacing.md,
+    alignItems: "center"
+  },
+  grownupReady: {
+    backgroundColor: colors.mist
+  },
+  grownupMissing: {
+    backgroundColor: colors.dangerTint
+  },
+  grownupNumber: {
+    color: colors.ink,
+    fontSize: 32,
+    fontWeight: "800"
+  },
+  grownupCopy: {
+    flex: 1,
+    gap: 2
+  },
+  grownupTitle: {
+    color: colors.ink,
+    fontWeight: "800"
+  },
+  grownupHint: {
+    color: colors.slate,
+    lineHeight: 18
+  },
+  grownupMissingText: {
+    color: colors.danger
+  }
+});

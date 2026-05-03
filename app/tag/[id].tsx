@@ -24,6 +24,7 @@ export default function TagDetailScreen() {
   return (
     <Screen scroll>
       <SectionCard title={tag.name} subtitle={tag.category}>
+        <EntityRow title="Edit Tag" subtitle="Rename or recategorize this tag" meta="Open" onPress={() => router.push({ pathname: "/tags/edit" as never, params: { tagId: tag.id } })} />
         {matchingFriends.length === 0 ? (
           <EmptyState title="No linked friends" message="No current friend records use this tag." />
         ) : (

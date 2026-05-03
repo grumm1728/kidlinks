@@ -6,14 +6,14 @@ import type { Tag } from "@/types/models";
 type TagMarkerMode = "dots" | "initials" | "chips";
 
 const tagColors = [
-  "#1E78FF",
-  "#14B37D",
-  "#F46F52",
-  "#D5A63D",
-  "#8C6CE6",
-  "#2C9AB7",
-  "#E05A8A",
-  "#637083"
+  { ink: "#1E78FF", soft: "#EAF3FF" },
+  { ink: "#14B37D", soft: "#E7F7F0" },
+  { ink: "#F46F52", soft: "#FFF0EC" },
+  { ink: "#D5A63D", soft: "#FFF6DC" },
+  { ink: "#8C6CE6", soft: "#F1EDFF" },
+  { ink: "#2C9AB7", soft: "#E9F7FB" },
+  { ink: "#E05A8A", soft: "#FDECF3" },
+  { ink: "#637083", soft: "#EEF2F7" }
 ];
 
 export const TagMarkers = ({
@@ -31,20 +31,20 @@ export const TagMarkers = ({
         const tagColor = tagColors[index % tagColors.length];
 
         if (mode === "dots") {
-          return <View key={tag.id} style={[styles.dot, { backgroundColor: tagColor }]} />;
+          return <View key={tag.id} style={[styles.dot, { backgroundColor: tagColor.ink }]} />;
         }
 
         if (mode === "chips") {
           return (
-            <View key={tag.id} style={[styles.chip, { borderColor: tagColor }]}>
-              <Text style={styles.chipLabel}>{tag.name}</Text>
+            <View key={tag.id} style={[styles.chip, { borderColor: tagColor.soft, backgroundColor: tagColor.soft }]}>
+              <Text style={[styles.chipLabel, { color: tagColor.ink }]}>{tag.name}</Text>
             </View>
           );
         }
 
         return (
-          <View key={tag.id} style={[styles.initialBadge, { backgroundColor: tagColor }]}>
-            <Text style={styles.initialLabel}>{getTagInitials(tag.name)}</Text>
+          <View key={tag.id} style={[styles.initialBadge, { backgroundColor: tagColor.soft }]}>
+            <Text style={[styles.initialLabel, { color: tagColor.ink }]}>{getTagInitials(tag.name)}</Text>
           </View>
         );
       })}
@@ -87,7 +87,6 @@ const styles = StyleSheet.create({
     justifyContent: "center"
   },
   initialLabel: {
-    color: "white",
     fontSize: 12,
     fontWeight: "800"
   },
