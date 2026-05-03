@@ -36,7 +36,8 @@ export default function BrowseScreen() {
 
     const tagMatches = data.tags.filter((tag) => {
       if (!normalized) return true;
-      return `${tag.name} ${tag.category}`.toLowerCase().includes(normalized);
+      const scopedChildName = tag.childId ? getChild(tag.childId)?.name || "" : "";
+      return `${tag.name} ${tag.category} ${scopedChildName} ${tag.schoolYear || ""}`.toLowerCase().includes(normalized);
     });
 
     return { childMatches, friendMatches, tagMatches };
@@ -107,7 +108,7 @@ export default function BrowseScreen() {
           <MetricCompactRow
             key={tag.id}
             title={tag.name}
-            subtitle={tag.category}
+            subtitle={getTagSubtitle(tag, tag.childId ? getChild(tag.childId)?.name : undefined)}
             metric={data.friends.filter((friend) => friend.tagIds.includes(tag.id)).length}
             icon="pricetag"
             accentColor={getFamilyPalette(tag.id, index).accent}
@@ -157,3 +158,6 @@ export default function BrowseScreen() {
     </Screen>
   );
 }
+
+const getTagSubtitle = (tag: { category: string; childId?: string; schoolYear?: string }, childName?: string) =>
+  [tag.category, childName, tag.schoolYear].filter(Boolean).join(" - ");

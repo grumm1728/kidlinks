@@ -21,7 +21,7 @@ const categoryLabel = (category: TagCategory) =>
     .join(" ");
 
 export default function SettingsScreen() {
-  const { data, addTag, deleteTag, refreshContacts, resetData } = useAppStore();
+  const { data, addTag, deleteTag, getChild, refreshContacts, resetData } = useAppStore();
   const [tagName, setTagName] = useState("");
   const [category, setCategory] = useState<TagCategory>("other");
 
@@ -79,7 +79,7 @@ export default function SettingsScreen() {
               <View style={styles.tagMetric}>
                 <MetricCompactRow
                   title={tag.name}
-                  subtitle={categoryLabel(tag.category)}
+                  subtitle={getTagSubtitle(tag, tag.childId ? getChild(tag.childId)?.name : undefined)}
                   metric={friendCount}
                   icon="pricetag"
                   accentColor={palette.accent}
@@ -109,6 +109,11 @@ export default function SettingsScreen() {
     </Screen>
   );
 }
+
+const getTagSubtitle = (
+  tag: { category: TagCategory; childId?: string; schoolYear?: string },
+  childName?: string
+) => [categoryLabel(tag.category), childName, tag.schoolYear].filter(Boolean).join(" - ");
 
 const styles = StyleSheet.create({
   input: {

@@ -57,7 +57,7 @@ export default function ChildDetailScreen() {
             <CompactListHeader label="Friend" metric="Grownups" />
             {friends.map((friend) => {
               const parentCount = getParentsForFriend(friend.id).length;
-              const tags = getTagsForFriend(friend);
+              const tags = getTagsForFriend(friend, child.id);
               return (
                 <FriendCompactRow
                   key={friend.id}

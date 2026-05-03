@@ -33,6 +33,7 @@ export default function GraphScreen() {
   const [selectedChildId, setSelectedChildId] = useState<string | undefined>();
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>();
   const [viewport, setViewport] = useState({ scale: 1, x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
   const dragStart = useRef<{ pageX: number; pageY: number; x: number; y: number } | null>(null);
   const { width: windowWidth } = useWindowDimensions();
 
@@ -62,6 +63,31 @@ export default function GraphScreen() {
     setSelectedNodeId(undefined);
   }, [selectedChildId, graph.width, graph.height]);
 
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const clearDocumentDrag = () => {
+      dragStart.current = null;
+      setIsDragging(false);
+      document.body.style.userSelect = "";
+    };
+
+    window.addEventListener("mouseup", clearDocumentDrag);
+    window.addEventListener("blur", clearDocumentDrag);
+    return () => {
+      window.removeEventListener("mouseup", clearDocumentDrag);
+      window.removeEventListener("blur", clearDocumentDrag);
+      document.body.style.userSelect = "";
+    };
+  }, []);
+
+  const clearDrag = () => {
+    dragStart.current = null;
+    setIsDragging(false);
+    if (Platform.OS === "web") {
+      document.body.style.userSelect = "";
+    }
+  };
+
   const setConstrainedViewport = (nextViewport: { scale: number; x: number; y: number }) => {
     setViewport(constrainViewport(nextViewport, graph.width, graph.height));
   };
@@ -85,11 +111,18 @@ export default function GraphScreen() {
   return (
     <Screen style={styles.screen}>
       <View
-        style={styles.graphViewport}
+        style={[styles.graphViewport, isDragging ? styles.graphViewportDragging : null]}
         {...wheelProps}
+        onMoveShouldSetResponderCapture={() => true}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
         onResponderGrant={(event) => {
+          event.preventDefault?.();
+          setIsDragging(true);
+          if (Platform.OS === "web") {
+            document.body.style.userSelect = "none";
+          }
           dragStart.current = {
             pageX: event.nativeEvent.pageX,
             pageY: event.nativeEvent.pageY,
@@ -99,6 +132,7 @@ export default function GraphScreen() {
         }}
         onResponderMove={(event) => {
           if (!dragStart.current) return;
+          event.preventDefault?.();
           const dx = ((event.nativeEvent.pageX - dragStart.current.pageX) * pointerScale) / viewport.scale;
           const dy = ((event.nativeEvent.pageY - dragStart.current.pageY) * pointerScale) / viewport.scale;
           setConstrainedViewport({
@@ -107,12 +141,8 @@ export default function GraphScreen() {
             y: dragStart.current.y + dy
           });
         }}
-        onResponderRelease={() => {
-          dragStart.current = null;
-        }}
-        onResponderTerminate={() => {
-          dragStart.current = null;
-        }}
+        onResponderRelease={clearDrag}
+        onResponderTerminate={clearDrag}
       >
         {graph.nodes.length === 0 ? (
           <View style={styles.emptyWrap}>
@@ -191,6 +221,7 @@ export default function GraphScreen() {
                     opacity={0.94}
                   />
                   <SvgText
+                    pointerEvents="none"
                     x={cluster.labelX + cluster.labelWidth / 2}
                     y={cluster.labelY + 18}
                     textAnchor="middle"
@@ -276,6 +307,7 @@ const GraphNodeGlyph = ({
         strokeWidth={selected ? 3 : 1}
       />
       <SvgText
+        pointerEvents="none"
         x={node.x}
         y={node.y + (node.kind === "friend" ? 4 : 5)}
         textAnchor="middle"
@@ -316,8 +348,14 @@ const styles = StyleSheet.create({
   graphViewport: {
     flex: 1,
     backgroundColor: "#F3F7FC",
-    overflow: "hidden"
-  },
+    overflow: "hidden",
+    cursor: "grab",
+    touchAction: "none",
+    userSelect: "none"
+  } as never,
+  graphViewportDragging: {
+    cursor: "grabbing"
+  } as never,
   emptyWrap: {
     flex: 1,
     justifyContent: "center",

@@ -28,6 +28,7 @@ export interface GraphEdge {
   from: string;
   to: string;
   muted?: boolean;
+  hidden?: boolean;
 }
 
 export interface GraphCluster {
@@ -57,11 +58,7 @@ interface SimNode extends GraphNode {
   fy?: number;
   targetX?: number;
   targetY?: number;
-}
-
-interface SimLink {
-  source: string | SimNode;
-  target: string | SimNode;
+  tagCount?: number;
 }
 
 const graphWidth = 720;
@@ -84,7 +81,16 @@ export const buildKidsOverviewGraph = ({
 
   children.forEach((child, childIndex) => {
     const childFriends = friends.filter((friend) => friend.childIds.includes(child.id));
-    const childTagIds = [...new Set(childFriends.flatMap((friend) => friend.tagIds))];
+    const childTagIds = [
+      ...new Set(
+        childFriends.flatMap((friend) =>
+          friend.tagIds.filter((tagId) => {
+            const tag = tags.find((item) => item.id === tagId);
+            return tag && isTagVisibleForChild(tag, child.id);
+          })
+        )
+      )
+    ];
     const centerX = panelWidth * childIndex + panelWidth / 2;
     const centerY = graphHeight / 2;
 
@@ -145,16 +151,23 @@ export const buildChildTagForceGraph = ({
   tags: Tag[];
 }): GraphResult => {
   const childFriends = friends.filter((friend) => friend.childIds.includes(child.id));
-  const visibleTags = tags.filter((tag) => childFriends.some((friend) => friend.tagIds.includes(tag.id)));
-  const tagCounts = new Map(visibleTags.map((tag) => [tag.id, childFriends.filter((friend) => friend.tagIds.includes(tag.id)).length]));
+  const eligibleTags = tags.filter((tag) => isTagVisibleForChild(tag, child.id));
+  const tagUseCounts = new Map(eligibleTags.map((tag) => [tag.id, childFriends.filter((friend) => friend.tagIds.includes(tag.id)).length]));
+  const visibleTags = eligibleTags.filter((tag) => (tagUseCounts.get(tag.id) ?? 0) > 1);
+  const visibleTagIds = new Set(visibleTags.map((tag) => tag.id));
+  const tagCounts = new Map(visibleTags.map((tag) => [tag.id, tagUseCounts.get(tag.id) ?? 0]));
   const overlapCounts = getTagOverlapCounts(visibleTags, childFriends);
   const multiTagFriends = childFriends.filter((friend) =>
-    friend.tagIds.filter((tagId) => visibleTags.some((tag) => tag.id === tagId)).length >= 3
+    friend.tagIds.filter((tagId) => visibleTagIds.has(tagId)).length >= 3
   );
   const anchors = createTagAnchors(visibleTags, tagCounts, overlapCounts, multiTagFriends.length);
   const multiTagCenter = {
     x: graphWidth / 2,
     y: graphHeight / 2
+  };
+  const peripheryCenter = {
+    x: graphWidth * 0.16,
+    y: graphHeight * 0.78
   };
 
   const nodes: SimNode[] = [
@@ -173,16 +186,13 @@ export const buildChildTagForceGraph = ({
       };
     }),
     ...childFriends.map((friend, index) => {
-      const visibleFriendTagIds = friend.tagIds.filter((tagId) => visibleTags.some((tag) => tag.id === tagId));
+      const visibleFriendTagIds = friend.tagIds.filter((tagId) => visibleTagIds.has(tagId));
       const linkedAnchors = visibleFriendTagIds
         .map((tagId) => visibleTags.findIndex((tag) => tag.id === tagId))
         .filter((tagIndex) => tagIndex >= 0)
         .map((tagIndex) => anchors[tagIndex]);
-      const target = visibleFriendTagIds.length >= 3 ? multiTagCenter : averagePoint(linkedAnchors) ?? {
-        x: graphWidth / 2,
-        y: graphHeight / 2
-      };
-      const jitterRadius = visibleFriendTagIds.length === 1 ? 44 : visibleFriendTagIds.length === 2 ? 28 : 38;
+      const target = visibleFriendTagIds.length >= 3 ? multiTagCenter : averagePoint(linkedAnchors) ?? peripheryCenter;
+      const jitterRadius = visibleFriendTagIds.length === 0 ? 56 : visibleFriendTagIds.length === 1 ? 44 : visibleFriendTagIds.length === 2 ? 28 : 38;
       return {
         id: friend.id,
         label: friendInitials(friend.name),
@@ -192,39 +202,28 @@ export const buildChildTagForceGraph = ({
         y: target.y + Math.sin(index * 2.17) * jitterRadius,
         targetX: target.x,
         targetY: target.y,
-        radius: 12
+        radius: 12,
+        tagCount: visibleFriendTagIds.length
       };
     })
   ];
 
-  const edges: GraphEdge[] = childFriends.flatMap((friend) =>
-    friend.tagIds
-      .filter((tagId) => visibleTags.some((tag) => tag.id === tagId))
-      .map((tagId) => ({
-        id: `${friend.id}-${tagId}`,
-        from: friend.id,
-        to: tagId,
-        muted: friend.tagIds.length === 1
-      }))
-  );
+  const edges: GraphEdge[] = [];
 
   forceSimulation<SimNode>(nodes)
-    .force(
-      "link",
-      forceLink<SimNode, SimLink>(edges.map((edge) => ({ source: edge.from, target: edge.to })))
-        .id((node) => node.id)
-        .distance((link) => {
-          const source = link.source as SimNode;
-          const target = link.target as SimNode;
-          return source.kind === "tag" || target.kind === "tag" ? 70 : 46;
-        })
-        .strength(0.5)
-    )
     .force("charge", forceManyBody<SimNode>().strength((node) => (node.kind === "tag" ? -22 : -18)))
     .force("collide", forceCollide<SimNode>().radius((node) => node.radius + 7).strength(0.85))
     .force("center", forceCenter(graphWidth / 2, graphHeight / 2).strength(0.02))
-    .force("x", forceX<SimNode>((node) => node.targetX ?? node.x).strength((node) => (node.kind === "friend" ? 0.24 : 0.02)))
-    .force("y", forceY<SimNode>((node) => node.targetY ?? node.y).strength((node) => (node.kind === "friend" ? 0.24 : 0.02)))
+    .force("x", forceX<SimNode>((node) => node.targetX ?? node.x).strength((node) => {
+      if (node.kind !== "friend") return 0.02;
+      if ((node.tagCount ?? 0) >= 3) return 0.055;
+      return 0.18;
+    }))
+    .force("y", forceY<SimNode>((node) => node.targetY ?? node.y).strength((node) => {
+      if (node.kind !== "friend") return 0.02;
+      if ((node.tagCount ?? 0) >= 3) return 0.055;
+      return 0.18;
+    }))
     .stop()
     .tick(220);
 
@@ -250,8 +249,7 @@ export const buildChildTagForceGraph = ({
       y,
       radius,
       path: createBlobPath(x, y, radius, index),
-      labelX: clamp(x + radius * 0.08 - labelWidth / 2, 16, graphWidth - labelWidth - 16),
-      labelY: clamp(y - radius * 0.88, 16, graphHeight - 34),
+      ...getRadialLabelPosition(x, y, radius, labelWidth),
       labelWidth,
       color: tagColors[index % tagColors.length],
       opacity: 0.12
@@ -262,6 +260,7 @@ export const buildChildTagForceGraph = ({
     const label = "3+ contexts";
     const labelWidth = getLabelWidth(label);
     const radius = 58 + Math.min(multiTagFriends.length, 10) * 6;
+    const labelPosition = getRadialLabelPosition(multiTagCenter.x, multiTagCenter.y, radius, labelWidth);
     clusters.push({
       id: "cluster-multi-tag",
       label,
@@ -269,8 +268,8 @@ export const buildChildTagForceGraph = ({
       y: multiTagCenter.y,
       radius,
       path: createBlobPath(multiTagCenter.x, multiTagCenter.y, radius, visibleTags.length + 2),
-      labelX: clamp(multiTagCenter.x - labelWidth / 2, 16, graphWidth - labelWidth - 16),
-      labelY: clamp(multiTagCenter.y - radius * 0.82, 16, graphHeight - 34),
+      labelX: labelPosition.labelX,
+      labelY: labelPosition.labelY,
       labelWidth,
       color: multiTagClusterColor,
       opacity: 0.1
@@ -368,6 +367,26 @@ const friendInitials = (name: string) =>
 
 const getLabelWidth = (label: string) =>
   Math.max(42, Math.min(124, label.length * 8 + 18));
+
+const isTagVisibleForChild = (tag: Tag, childId: string) =>
+  !tag.childId || tag.childId === childId;
+
+const getRadialLabelPosition = (x: number, y: number, radius: number, labelWidth: number) => {
+  const centerX = graphWidth / 2;
+  const centerY = graphHeight / 2;
+  const deltaX = x - centerX;
+  const deltaY = y - centerY;
+  const distance = Math.hypot(deltaX, deltaY);
+  const unitX = distance < 1 ? 0 : deltaX / distance;
+  const unitY = distance < 1 ? -1 : deltaY / distance;
+  const labelCenterX = x + unitX * (radius * 0.6 + 22);
+  const labelCenterY = y + unitY * (radius * 0.6 + 16);
+
+  return {
+    labelX: clamp(labelCenterX - labelWidth / 2, 16, graphWidth - labelWidth - 16),
+    labelY: clamp(labelCenterY - 14, 16, graphHeight - 34)
+  };
+};
 
 const getPairKey = (firstId: string, secondId: string) =>
   [firstId, secondId].sort().join("|");

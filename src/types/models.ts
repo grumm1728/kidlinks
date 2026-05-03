@@ -64,6 +64,8 @@ export interface Tag {
   id: string;
   name: string;
   category: TagCategory;
+  childId?: string;
+  schoolYear?: string;
 }
 
 export interface AppData {

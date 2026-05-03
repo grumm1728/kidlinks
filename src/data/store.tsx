@@ -34,7 +34,7 @@ interface AppStoreValue {
   getParentLink: (parentLinkId: string) => ParentLink | undefined;
   getContact: (contactId?: string) => ContactRef | undefined;
   getTag: (tagId: string) => Tag | undefined;
-  getTagsForFriend: (friend: Friend) => Tag[];
+  getTagsForFriend: (friend: Friend, childId?: string) => Tag[];
   getParentsForFriend: (friendId: string) => ParentLink[];
   getNetworkSummary: () => ChildNetworkSummary[];
 }
@@ -83,7 +83,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
     const selectedTagIds = [...values.selectedExistingTagIds];
     if (values.newTagName.trim()) {
       const normalizedNewTagName = values.newTagName.trim().toLowerCase();
-      const existingTag = nextTags.find((tag) => tag.name.trim().toLowerCase() === normalizedNewTagName);
+      const existingTag = nextTags.find((tag) => tag.name.trim().toLowerCase() === normalizedNewTagName && !tag.childId && !tag.schoolYear);
       if (existingTag) {
         selectedTagIds.push(existingTag.id);
       } else {
@@ -154,7 +154,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
 
   const addTag = async (name: string, category: TagCategory) => {
     const normalizedName = name.trim().toLowerCase();
-    const existing = data.tags.find((tag) => tag.name.trim().toLowerCase() === normalizedName);
+    const existing = data.tags.find((tag) => tag.name.trim().toLowerCase() === normalizedName && !tag.childId && !tag.schoolYear);
     if (existing) return existing;
 
     const tag: Tag = {
@@ -189,7 +189,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
     const normalizedNewTagName = values.newTagName.trim().toLowerCase();
     let newTagId: string | undefined;
     if (normalizedNewTagName) {
-      const existingTag = nextTags.find((tag) => tag.name.trim().toLowerCase() === normalizedNewTagName);
+      const existingTag = nextTags.find((tag) => tag.name.trim().toLowerCase() === normalizedNewTagName && !tag.childId && !tag.schoolYear);
       if (existingTag) {
         newTagId = existingTag.id;
       } else {
@@ -264,7 +264,15 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
   const updateTag = async (tagId: string, name: string, category: TagCategory) => {
     const normalizedName = name.trim().toLowerCase();
     if (!normalizedName) return undefined;
-    const duplicate = data.tags.find((tag) => tag.id !== tagId && tag.name.trim().toLowerCase() === normalizedName);
+    const currentTag = data.tags.find((tag) => tag.id === tagId);
+    if (!currentTag) return undefined;
+    const duplicate = data.tags.find(
+      (tag) =>
+        tag.id !== tagId &&
+        tag.name.trim().toLowerCase() === normalizedName &&
+        (tag.childId || "") === (currentTag.childId || "") &&
+        (tag.schoolYear || "") === (currentTag.schoolYear || "")
+    );
     if (duplicate) return undefined;
 
     let updatedTag: Tag | undefined;
@@ -340,7 +348,8 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
         data.parentLinks.find((parentLink) => parentLink.id === parentLinkId),
       getContact: (contactId) => data.contacts.find((contact) => contact.id === contactId),
       getTag: (tagId) => data.tags.find((tag) => tag.id === tagId),
-      getTagsForFriend: (friend) => data.tags.filter((tag) => friend.tagIds.includes(tag.id)),
+      getTagsForFriend: (friend, childId) =>
+        data.tags.filter((tag) => friend.tagIds.includes(tag.id) && (!childId || !tag.childId || tag.childId === childId)),
       getParentsForFriend: (friendId) =>
         data.parentLinks.filter((parentLink) => parentLink.friendId === friendId),
       getNetworkSummary: () =>
