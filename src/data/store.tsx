@@ -1,10 +1,10 @@
 import type { PropsWithChildren } from "react";
 import { createContext, useEffect, useMemo, useState } from "react";
 
-import { createId, LocalRelationshipRepository } from "@/data/repository";
+import { blankData, createId, LocalRelationshipRepository } from "@/data/repository";
+import type { DataSource } from "@/data/repository";
 import { contactsAdapter } from "@/services/contacts";
 import type { ChildFormValues, FriendFormValues, ParentFormValues } from "@/types/forms";
-import type { TagCategory } from "@/types/models";
 import type {
   AppData,
   Child,
@@ -17,17 +17,20 @@ import type {
 
 interface AppStoreValue {
   data: AppData;
+  dataSource: DataSource;
   isReady: boolean;
+  setDataSource: (dataSource: DataSource) => Promise<void>;
+  importPersonalData: (nextData: AppData) => Promise<void>;
   refreshContacts: () => Promise<void>;
   resetData: () => Promise<void>;
   addChild: (values: ChildFormValues) => Promise<Child>;
   addFriend: (values: FriendFormValues) => Promise<Friend>;
   addParentLink: (values: ParentFormValues) => Promise<ParentLink>;
-  addTag: (name: string, category: TagCategory) => Promise<Tag>;
+  addTag: (name: string) => Promise<Tag>;
   updateChild: (childId: string, values: ChildFormValues) => Promise<Child | undefined>;
   updateFriend: (friendId: string, values: FriendFormValues) => Promise<Friend | undefined>;
   updateParentLink: (parentLinkId: string, values: ParentFormValues) => Promise<ParentLink | undefined>;
-  updateTag: (tagId: string, name: string, category: TagCategory) => Promise<Tag | undefined>;
+  updateTag: (tagId: string, name: string) => Promise<Tag | undefined>;
   deleteTag: (tagId: string) => Promise<void>;
   getChild: (childId: string) => Child | undefined;
   getFriend: (friendId: string) => Friend | undefined;
@@ -43,28 +46,40 @@ const repository = new LocalRelationshipRepository();
 
 export const AppStoreContext = createContext<AppStoreValue | null>(null);
 
-const blankData: AppData = {
-  children: [],
-  friends: [],
-  parentLinks: [],
-  contacts: [],
-  tags: []
-};
-
 export const AppStoreProvider = ({ children }: PropsWithChildren) => {
   const [data, setData] = useState<AppData>(blankData);
+  const [dataSource, setActiveDataSource] = useState<DataSource>("mock");
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
-    repository.load().then((nextData) => {
+    repository.load().then(({ data: nextData, dataSource: nextDataSource }) => {
       setData(nextData);
+      setActiveDataSource(nextDataSource);
       setIsReady(true);
     });
   }, []);
 
   const persist = async (nextData: AppData) => {
     setData(nextData);
-    await repository.save(nextData);
+    await repository.save(nextData, dataSource);
+  };
+
+  const setDataSource = async (nextDataSource: DataSource) => {
+    if (nextDataSource === dataSource) return;
+    setIsReady(false);
+    const nextData = await repository.setDataSource(nextDataSource);
+    setActiveDataSource(nextDataSource);
+    setData(nextData);
+    setIsReady(true);
+  };
+
+  const importPersonalData = async (nextData: AppData) => {
+    setIsReady(false);
+    await repository.save(nextData, "personal");
+    const importedData = await repository.setDataSource("personal");
+    setActiveDataSource("personal");
+    setData(importedData);
+    setIsReady(true);
   };
 
   const addChild = async (values: ChildFormValues) => {
@@ -89,8 +104,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
       } else {
         const tag: Tag = {
           id: createId("tag"),
-          name: values.newTagName.trim(),
-          category: values.newTagCategory
+          name: values.newTagName.trim()
         };
         nextTags.push(tag);
         selectedTagIds.push(tag.id);
@@ -102,7 +116,6 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
       name: values.name.trim(),
       childIds: values.childIds,
       notes: values.notes.trim() || undefined,
-      siblingGroupLabel: values.siblingGroupLabel.trim() || undefined,
       tagIds: Array.from(new Set(selectedTagIds))
     };
 
@@ -121,7 +134,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
     if (values.mode === "linked" && !contactRefId && values.displayName.trim()) {
       const contact: ContactRef = {
         id: createId("contact"),
-        source: "mock",
+        source: dataSource === "personal" ? "manual" : "mock",
         fullName: values.displayName.trim(),
         phoneNumbers: values.phone.trim() ? [values.phone.trim()] : [],
         emails: values.email.trim() ? [values.email.trim()] : [],
@@ -152,15 +165,14 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
     return parentLink;
   };
 
-  const addTag = async (name: string, category: TagCategory) => {
+  const addTag = async (name: string) => {
     const normalizedName = name.trim().toLowerCase();
     const existing = data.tags.find((tag) => tag.name.trim().toLowerCase() === normalizedName && !tag.childId && !tag.schoolYear);
     if (existing) return existing;
 
     const tag: Tag = {
       id: createId("tag"),
-      name: name.trim(),
-      category
+      name: name.trim()
     };
     await persist({ ...data, tags: [...data.tags, tag] });
     return tag;
@@ -195,8 +207,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
       } else {
         const tag: Tag = {
           id: createId("tag"),
-          name: values.newTagName.trim(),
-          category: values.newTagCategory
+          name: values.newTagName.trim()
         };
         nextTags.push(tag);
         newTagId = tag.id;
@@ -212,7 +223,6 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
         name: values.name.trim(),
         childIds: values.childIds,
         notes: values.notes.trim() || undefined,
-        siblingGroupLabel: values.siblingGroupLabel.trim() || undefined,
         tagIds: nextTagIds
       };
       return updatedFriend;
@@ -229,7 +239,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
     if (values.mode === "linked" && !contactRefId && values.displayName.trim()) {
       const contact: ContactRef = {
         id: createId("contact"),
-        source: "mock",
+        source: dataSource === "personal" ? "manual" : "mock",
         fullName: values.displayName.trim(),
         phoneNumbers: values.phone.trim() ? [values.phone.trim()] : [],
         emails: values.email.trim() ? [values.email.trim()] : [],
@@ -261,7 +271,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
     return updatedParentLink;
   };
 
-  const updateTag = async (tagId: string, name: string, category: TagCategory) => {
+  const updateTag = async (tagId: string, name: string) => {
     const normalizedName = name.trim().toLowerCase();
     if (!normalizedName) return undefined;
     const currentTag = data.tags.find((tag) => tag.id === tagId);
@@ -280,8 +290,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
       if (tag.id !== tagId) return tag;
       updatedTag = {
         ...tag,
-        name: name.trim(),
-        category
+        name: name.trim()
       };
       return updatedTag;
     });
@@ -299,6 +308,9 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
   };
 
   const refreshContacts = async () => {
+    if (dataSource === "personal") {
+      return;
+    }
     const refreshedContacts = await contactsAdapter.refreshContacts();
     const nextLinks = data.parentLinks.map((link) => {
       if (!link.contactRefId) return link;
@@ -323,14 +335,17 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
   };
 
   const resetData = async () => {
-    const reset = await repository.reset();
+    const reset = await repository.reset(dataSource);
     setData(reset);
   };
 
   const value = useMemo<AppStoreValue>(
     () => ({
       data,
+      dataSource,
       isReady,
+      setDataSource,
+      importPersonalData,
       refreshContacts,
       resetData,
       addChild,
@@ -362,7 +377,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
           return { child, friends, parentCount, tagCount };
         })
     }),
-    [data, isReady]
+    [data, dataSource, isReady]
   );
 
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;

@@ -1,4 +1,4 @@
-import type { ParentRole, TagCategory } from "@/types/models";
+import type { ParentRole } from "@/types/models";
 
 export interface ChildFormValues {
   name: string;
@@ -10,10 +10,8 @@ export interface FriendFormValues {
   name: string;
   childIds: string[];
   notes: string;
-  siblingGroupLabel: string;
   selectedExistingTagIds: string[];
   newTagName: string;
-  newTagCategory: TagCategory;
 }
 
 export interface ParentFormValues {

@@ -23,8 +23,8 @@ export default function TagDetailScreen() {
 
   return (
     <Screen scroll>
-      <SectionCard title={tag.name} subtitle={[tag.category, tag.childId ? getChild(tag.childId)?.name : undefined, tag.schoolYear].filter(Boolean).join(" - ")}>
-        <EntityRow title="Edit Tag" subtitle="Rename or recategorize this tag" meta="Open" onPress={() => router.push({ pathname: "/tags/edit" as never, params: { tagId: tag.id } })} />
+      <SectionCard title={tag.name} subtitle={[tag.childId ? getChild(tag.childId)?.name : undefined, tag.schoolYear].filter(Boolean).join(" - ")}>
+        <EntityRow title="Edit Tag" subtitle="Rename this tag" meta="Open" onPress={() => router.push({ pathname: "/tags/edit" as never, params: { tagId: tag.id } })} />
         {matchingFriends.length === 0 ? (
           <EmptyState title="No linked friends" message="No current friend records use this tag." />
         ) : (

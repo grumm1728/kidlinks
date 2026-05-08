@@ -1,5 +1,6 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { CompactListHeader, MetricCompactRow } from "@/components/CompactRows";
 import { EmptyState } from "@/components/EmptyState";
@@ -29,8 +30,6 @@ export default function FriendDetailScreen() {
   const linkedChildren = friend.childIds.map((childId) => getChild(childId)).filter(Boolean);
   const parentLinks = getParentsForFriend(friend.id);
   const tags = getTagsForFriend(friend);
-  const hasNoGrownups = parentLinks.length === 0;
-  const placeholderOnly = parentLinks.length > 0 && parentLinks.every((parent) => parent.status !== "linked");
 
   return (
     <Screen scroll>
@@ -42,24 +41,34 @@ export default function FriendDetailScreen() {
           </Text>
           {tags.length > 0 ? <TagMarkers tags={tags} mode="chips" /> : null}
         </View>
+      </SectionCard>
 
-        <View style={[styles.grownupSummary, hasNoGrownups ? styles.grownupMissing : styles.grownupReady]}>
-          <Text style={[styles.grownupNumber, hasNoGrownups && styles.grownupMissingText]}>{parentLinks.length}</Text>
-          <View style={styles.grownupCopy}>
-            <Text style={[styles.grownupTitle, hasNoGrownups && styles.grownupMissingText]}>
-              {parentLinks.length === 1 ? "grownup listed" : "grownups listed"}
-            </Text>
-            <Text style={styles.grownupHint}>
-              {hasNoGrownups
-                ? "Add a parent or guardian before planning."
-                : placeholderOnly
-                  ? "You have a placeholder. Link or create a contact when ready."
-                  : "Contact info is available below."}
-            </Text>
-          </View>
-        </View>
-
-        <KidLinksButton label={hasNoGrownups ? "Add Grownup" : "Add Another Grownup"} onPress={() => router.push({ pathname: "/parents/add", params: { friendId: friend.id } })} />
+      <SectionCard
+        title="Parents And Guardians"
+        action={
+          <Pressable
+            accessibilityLabel="Add grownup"
+            onPress={() => router.push({ pathname: "/parents/add", params: { friendId: friend.id } })}
+            style={styles.addButton}
+          >
+            <Ionicons name="add" size={22} color="white" />
+          </Pressable>
+        }
+      >
+        {parentLinks.length === 0 ? (
+          <EmptyState title="No grownups yet" message="Add a parent or guardian record before you need to text about plans." />
+        ) : (
+          parentLinks.map((parent) => (
+            <EntityRow
+              key={parent.id}
+              title={parent.displayName || parent.role}
+              subtitle={`${parent.role} - ${parent.status}${parent.notes ? ` - ${parent.notes}` : ""}`}
+              meta="Open"
+              metaTone={parent.status === "placeholder" ? "danger" : "default"}
+              onPress={() => router.push(`/parent/${parent.id}`)}
+            />
+          ))
+        )}
       </SectionCard>
 
       <SectionCard title="Kids" subtitle="Which of your kids know this friend.">
@@ -80,23 +89,6 @@ export default function FriendDetailScreen() {
             />
           );
         })}
-      </SectionCard>
-
-      <SectionCard title="Parents And Guardians">
-        {parentLinks.length === 0 ? (
-          <EmptyState title="No grownups yet" message="Add a parent or guardian record before you need to text about plans." />
-        ) : (
-          parentLinks.map((parent) => (
-            <EntityRow
-              key={parent.id}
-              title={parent.displayName || parent.role}
-              subtitle={`${parent.role} - ${parent.status}${parent.notes ? ` - ${parent.notes}` : ""}`}
-              meta="Open"
-              metaTone={parent.status === "placeholder" ? "danger" : "default"}
-              onPress={() => router.push(`/parent/${parent.id}`)}
-            />
-          ))
-        )}
       </SectionCard>
 
       <SectionCard title="Maintenance">
@@ -120,37 +112,12 @@ const styles = StyleSheet.create({
     color: colors.ink,
     lineHeight: 21
   },
-  grownupSummary: {
-    borderRadius: 14,
-    padding: spacing.md,
-    flexDirection: "row",
-    gap: spacing.md,
-    alignItems: "center"
-  },
-  grownupReady: {
-    backgroundColor: colors.mist
-  },
-  grownupMissing: {
-    backgroundColor: colors.dangerTint
-  },
-  grownupNumber: {
-    color: colors.ink,
-    fontSize: 32,
-    fontWeight: "800"
-  },
-  grownupCopy: {
-    flex: 1,
-    gap: 2
-  },
-  grownupTitle: {
-    color: colors.ink,
-    fontWeight: "800"
-  },
-  grownupHint: {
-    color: colors.slate,
-    lineHeight: 18
-  },
-  grownupMissingText: {
-    color: colors.danger
+  addButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.sky
   }
 });

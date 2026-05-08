@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from "react";
+import type { PropsWithChildren, ReactNode } from "react";
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 
 import { colors } from "@/theme/colors";
@@ -10,6 +10,7 @@ export const SectionCard = ({
   accentColor,
   backgroundColor,
   gradient,
+  action,
   children
 }: PropsWithChildren<{
   title: string;
@@ -17,6 +18,7 @@ export const SectionCard = ({
   accentColor?: string;
   backgroundColor?: string;
   gradient?: string;
+  action?: ReactNode;
 }>) => (
   <View
     style={[
@@ -26,7 +28,10 @@ export const SectionCard = ({
     ]}
   >
     {accentColor ? <View style={[styles.accent, { backgroundColor: accentColor }]} /> : null}
-    <Text style={styles.title}>{title}</Text>
+    <View style={styles.headerRow}>
+      <Text style={styles.title}>{title}</Text>
+      {action}
+    </View>
     {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     <View style={styles.body}>{children}</View>
   </View>
@@ -47,7 +52,14 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     marginBottom: 2
   },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm
+  },
   title: {
+    flex: 1,
     fontSize: 18,
     fontWeight: "700",
     color: colors.ink

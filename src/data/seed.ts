@@ -1,19 +1,19 @@
 import type { AppData, Friend, ParentLink, Tag } from "@/types/models";
 
 const tags: Tag[] = [
-  { id: "tag-daycare", name: "Daycare", category: "other" },
-  { id: "tag-aftercare", name: "Aftercare", category: "activity" },
-  { id: "tag-ella-kindergarten", name: "Kindergarten", category: "class", childId: "child-ella", schoolYear: "2023-2024" },
-  { id: "tag-ella-first-grade", name: "First Grade", category: "class", childId: "child-ella", schoolYear: "2024-2025" },
-  { id: "tag-ella-second-grade", name: "Second Grade", category: "class", childId: "child-ella", schoolYear: "2025-2026" },
-  { id: "tag-ivy-kindergarten", name: "Kindergarten", category: "class", childId: "child-ivy", schoolYear: "2023-2024" },
-  { id: "tag-ivy-first-grade", name: "First Grade", category: "class", childId: "child-ivy", schoolYear: "2024-2025" },
-  { id: "tag-ivy-second-grade", name: "Second Grade", category: "class", childId: "child-ivy", schoolYear: "2025-2026" },
-  { id: "tag-soccer", name: "Spring Soccer", category: "sport" },
-  { id: "tag-ballet", name: "Ballet", category: "activity" },
-  { id: "tag-carpool", name: "Friday Carpool", category: "carpool" },
-  { id: "tag-neighborhood", name: "Maple Street", category: "neighborhood" },
-  { id: "tag-birthday", name: "June Birthdays", category: "birthday" }
+  { id: "tag-daycare", name: "Daycare" },
+  { id: "tag-aftercare", name: "Aftercare" },
+  { id: "tag-ella-kindergarten", name: "Kindergarten", childId: "child-ella", schoolYear: "2023-2024" },
+  { id: "tag-ella-first-grade", name: "First Grade", childId: "child-ella", schoolYear: "2024-2025" },
+  { id: "tag-ella-second-grade", name: "Second Grade", childId: "child-ella", schoolYear: "2025-2026" },
+  { id: "tag-ivy-kindergarten", name: "Kindergarten", childId: "child-ivy", schoolYear: "2023-2024" },
+  { id: "tag-ivy-first-grade", name: "First Grade", childId: "child-ivy", schoolYear: "2024-2025" },
+  { id: "tag-ivy-second-grade", name: "Second Grade", childId: "child-ivy", schoolYear: "2025-2026" },
+  { id: "tag-soccer", name: "Spring Soccer" },
+  { id: "tag-ballet", name: "Ballet" },
+  { id: "tag-carpool", name: "Friday Carpool" },
+  { id: "tag-neighborhood", name: "Maple Street" },
+  { id: "tag-birthday", name: "June Birthdays" }
 ];
 
 const ellaFriendGroups: Array<{

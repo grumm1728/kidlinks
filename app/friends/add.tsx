@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Text, View } from "react-native";
 
 import { Chip } from "@/components/Chip";
@@ -7,23 +7,43 @@ import { FormField } from "@/components/FormField";
 import { KidLinksButton } from "@/components/KidLinksButton";
 import { Screen } from "@/components/Screen";
 import { SectionCard } from "@/components/SectionCard";
-import { TAG_CATEGORIES } from "@/constants/options";
 import { useAppStore } from "@/hooks/useAppStore";
 
 export default function AddFriendScreen() {
   const { childId } = useLocalSearchParams<{ childId?: string }>();
-  const { data, addFriend } = useAppStore();
+  const { data, addFriend, addTag } = useAppStore();
 
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
-  const [siblingGroupLabel, setSiblingGroupLabel] = useState("");
+  const [siblingName, setSiblingName] = useState("");
   const [selectedChildIds, setSelectedChildIds] = useState<string[]>(childId ? [childId] : []);
   const [selectedExistingTagIds, setSelectedExistingTagIds] = useState<string[]>([]);
   const [newTagName, setNewTagName] = useState("");
-  const [newTagCategory, setNewTagCategory] = useState<(typeof TAG_CATEGORIES)[number]>("activity");
 
   const toggle = (value: string, current: string[], setter: (values: string[]) => void) => {
     setter(current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+  };
+
+  const siblingMatch = useMemo(() => {
+    const normalized = siblingName.trim().toLowerCase();
+    if (!normalized) return undefined;
+    return data.children.find((child) => {
+      if (selectedChildIds.includes(child.id)) return false;
+      return child.name.toLowerCase().includes(normalized) || (child.nickname || "").toLowerCase().includes(normalized);
+    });
+  }, [data.children, selectedChildIds, siblingName]);
+
+  const connectSibling = () => {
+    if (!siblingMatch) return;
+    setSelectedChildIds([...selectedChildIds, siblingMatch.id]);
+    setSiblingName("");
+  };
+
+  const handleAddTag = async () => {
+    if (!newTagName.trim()) return;
+    const tag = await addTag(newTagName);
+    setSelectedExistingTagIds((current) => Array.from(new Set([...current, tag.id])));
+    setNewTagName("");
   };
 
   const save = async () => {
@@ -32,12 +52,11 @@ export default function AddFriendScreen() {
       name,
       childIds: selectedChildIds,
       notes,
-      siblingGroupLabel,
       selectedExistingTagIds,
-      newTagName,
-      newTagCategory
+      newTagName
     });
-    router.replace(`/friend/${friend.id}`);
+    const returnChildId = childId || friend.childIds[0];
+    router.replace(returnChildId ? `/child/${returnChildId}` : `/friend/${friend.id}`);
   };
 
   return (
@@ -50,12 +69,6 @@ export default function AddFriendScreen() {
           onChangeText={setNotes}
           placeholder="They do ballet together and get along really well."
           multiline
-        />
-        <FormField
-          label="Sibling group"
-          value={siblingGroupLabel}
-          onChangeText={setSiblingGroupLabel}
-          placeholder="Lee siblings"
         />
       </SectionCard>
 
@@ -70,6 +83,21 @@ export default function AddFriendScreen() {
             />
           ))}
         </View>
+        <FormField
+          label="Sibling name"
+          value={siblingName}
+          onChangeText={setSiblingName}
+          onSubmitEditing={connectSibling}
+          placeholder="Type an existing kid's name"
+        />
+        <Text>
+          {siblingMatch
+            ? `Match: ${siblingMatch.name}`
+            : siblingName.trim()
+              ? "No matching kid yet"
+              : "Add the sibling as a kid first, then connect them here."}
+        </Text>
+        <KidLinksButton label="Connect Sibling" kind="secondary" disabled={!siblingMatch} onPress={connectSibling} />
       </SectionCard>
 
       <SectionCard title="Tags" subtitle="Use tags for school, class, sport, neighborhood, or anything that helps recall.">
@@ -83,13 +111,14 @@ export default function AddFriendScreen() {
             />
           ))}
         </View>
-        <FormField label="New tag name" value={newTagName} onChangeText={setNewTagName} placeholder="Saturday Ballet" />
-        <Text>New tag category</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {TAG_CATEGORIES.map((category) => (
-            <Chip key={category} label={category} selected={newTagCategory === category} onPress={() => setNewTagCategory(category)} />
-          ))}
-        </View>
+        <FormField
+          label="New tag name"
+          value={newTagName}
+          onChangeText={setNewTagName}
+          onSubmitEditing={handleAddTag}
+          placeholder="Saturday Ballet"
+        />
+        <KidLinksButton label="Add Tag" kind="secondary" onPress={handleAddTag} />
         <KidLinksButton label="Save Friend" onPress={save} />
       </SectionCard>
     </Screen>

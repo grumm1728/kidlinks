@@ -1,14 +1,3 @@
-export type TagCategory =
-  | "school"
-  | "class"
-  | "sport"
-  | "camp"
-  | "birthday"
-  | "carpool"
-  | "neighborhood"
-  | "activity"
-  | "other";
-
 export type ParentRole =
   | "mom"
   | "dad"
@@ -33,7 +22,6 @@ export interface Friend {
   notes?: string;
   childIds: string[];
   tagIds: string[];
-  siblingGroupLabel?: string;
 }
 
 export interface ParentLink {
@@ -51,7 +39,7 @@ export interface ParentLink {
 
 export interface ContactRef {
   id: string;
-  source: "mock" | "apple";
+  source: "mock" | "apple" | "manual";
   externalIdentifier?: string;
   fullName: string;
   phoneNumbers: string[];
@@ -63,7 +51,6 @@ export interface ContactRef {
 export interface Tag {
   id: string;
   name: string;
-  category: TagCategory;
   childId?: string;
   schoolYear?: string;
 }

@@ -6,14 +6,20 @@ import { spacing } from "@/theme/spacing";
 export const KidLinksButton = ({
   label,
   onPress,
-  kind = "primary"
+  kind = "primary",
+  disabled = false
 }: {
   label: string;
   onPress: () => void;
   kind?: "primary" | "secondary";
+  disabled?: boolean;
 }) => (
-  <Pressable onPress={onPress} style={[styles.button, kind === "secondary" && styles.secondary]}>
-    <Text style={[styles.label, kind === "secondary" && styles.secondaryLabel]}>{label}</Text>
+  <Pressable
+    disabled={disabled}
+    onPress={onPress}
+    style={[styles.button, kind === "secondary" && styles.secondary, disabled && styles.disabled]}
+  >
+    <Text style={[styles.label, kind === "secondary" && styles.secondaryLabel, disabled && styles.disabledLabel]}>{label}</Text>
   </Pressable>
 );
 
@@ -30,11 +36,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border
   },
+  disabled: {
+    backgroundColor: colors.mist,
+    borderColor: colors.border,
+    opacity: 0.7
+  },
   label: {
     color: "white",
     fontWeight: "700"
   },
   secondaryLabel: {
     color: colors.ink
+  },
+  disabledLabel: {
+    color: colors.slate
   }
 });

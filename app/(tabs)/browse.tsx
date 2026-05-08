@@ -29,7 +29,7 @@ export default function BrowseScreen() {
       if (!normalized) return true;
       const childNames = friend.childIds.map((childId) => getChild(childId)?.name || "").join(" ");
       const tagNames = getTagsForFriend(friend)
-        .map((tag) => `${tag.name} ${tag.category}`)
+        .map((tag) => tag.name)
         .join(" ");
       return `${friend.name} ${friend.notes || ""} ${childNames} ${tagNames}`.toLowerCase().includes(normalized);
     });
@@ -37,7 +37,7 @@ export default function BrowseScreen() {
     const tagMatches = data.tags.filter((tag) => {
       if (!normalized) return true;
       const scopedChildName = tag.childId ? getChild(tag.childId)?.name || "" : "";
-      return `${tag.name} ${tag.category} ${scopedChildName} ${tag.schoolYear || ""}`.toLowerCase().includes(normalized);
+      return `${tag.name} ${scopedChildName} ${tag.schoolYear || ""}`.toLowerCase().includes(normalized);
     });
 
     return { childMatches, friendMatches, tagMatches };
@@ -159,5 +159,5 @@ export default function BrowseScreen() {
   );
 }
 
-const getTagSubtitle = (tag: { category: string; childId?: string; schoolYear?: string }, childName?: string) =>
-  [tag.category, childName, tag.schoolYear].filter(Boolean).join(" - ");
+const getTagSubtitle = (tag: { childId?: string; schoolYear?: string }, childName?: string) =>
+  [childName, tag.schoolYear].filter(Boolean).join(" - ");

@@ -27,8 +27,8 @@ export const TagMarkers = ({
 
   return (
     <View style={styles.row}>
-      {tags.map((tag, index) => {
-        const tagColor = tagColors[index % tagColors.length];
+      {tags.map((tag) => {
+        const tagColor = getTagColor(tag.id || tag.name);
 
         if (mode === "dots") {
           return <View key={tag.id} style={[styles.dot, { backgroundColor: tagColor.ink }]} />;
@@ -65,6 +65,11 @@ const getTagInitials = (name: string) => {
   if (words.length === 0) return "?";
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return words.slice(0, 2).map((word) => word[0]).join("").toUpperCase();
+};
+
+const getTagColor = (value: string) => {
+  const hash = value.split("").reduce((sum, character) => sum + character.charCodeAt(0), 0);
+  return tagColors[hash % tagColors.length];
 };
 
 const styles = StyleSheet.create({

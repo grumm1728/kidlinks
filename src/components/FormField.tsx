@@ -8,13 +8,15 @@ export const FormField = ({
   value,
   onChangeText,
   placeholder,
-  multiline = false
+  multiline = false,
+  onSubmitEditing
 }: {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
   multiline?: boolean;
+  onSubmitEditing?: () => void;
 }) => (
   <View style={styles.wrap}>
     <Text style={styles.label}>{label}</Text>
@@ -23,6 +25,7 @@ export const FormField = ({
       onChangeText={onChangeText}
       placeholder={placeholder}
       multiline={multiline}
+      onSubmitEditing={onSubmitEditing}
       style={[styles.input, multiline && styles.multiline]}
       placeholderTextColor={colors.slate}
     />
