@@ -1,0 +1,3 @@
+# Keep the graph scoped to one My Kid's context network
+
+The primary KidLinks graph should be scoped to one selected My Kid at a time. It plots Other Kids by the reusable Contexts that explain their relationship to that My Kid; the selected My Kid is the viewpoint and does not need to appear as a plotted node. Grownups are reached through Other Kid Detail instead of being plotted, relationships between Other Kids are out of scope, automatic Context Clusters reduce visual complexity when many Other Kids share many Contexts, and All My Kids remains an overview mode rather than a separate global graph model.
