@@ -13,17 +13,17 @@ export default function RootLayout() {
       <WebPhonePreview>
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="kids/add" options={{ title: "Add Child" }} />
-          <Stack.Screen name="kids/edit" options={{ title: "Edit Child" }} />
-          <Stack.Screen name="friends/add" options={{ title: "Add Friend" }} />
-          <Stack.Screen name="friends/edit" options={{ title: "Edit Friend" }} />
-          <Stack.Screen name="parents/add" options={{ title: "Add Parent" }} />
-          <Stack.Screen name="parents/edit" options={{ title: "Edit Parent" }} />
-          <Stack.Screen name="tags/edit" options={{ title: "Edit Tag" }} />
-          <Stack.Screen name="child/[id]" options={{ title: "Child Network" }} />
-          <Stack.Screen name="friend/[id]" options={{ title: "Friend Detail" }} />
-          <Stack.Screen name="parent/[id]" options={{ title: "Parent Overlay" }} />
-          <Stack.Screen name="tag/[id]" options={{ title: "Tag Detail" }} />
+          <Stack.Screen name="my-kids/add" options={{ title: "Add My Kid" }} />
+          <Stack.Screen name="my-kids/edit" options={{ title: "Edit My Kid" }} />
+          <Stack.Screen name="other-kids/add" options={{ title: "Add Other Kid" }} />
+          <Stack.Screen name="other-kids/edit" options={{ title: "Edit Other Kid" }} />
+          <Stack.Screen name="grownups/add" options={{ title: "Add Grownup" }} />
+          <Stack.Screen name="grownups/edit" options={{ title: "Edit Grownup" }} />
+          <Stack.Screen name="contexts/edit" options={{ title: "Edit Context" }} />
+          <Stack.Screen name="my-kid/[id]" options={{ title: "My Kid Network" }} />
+          <Stack.Screen name="other-kid/[id]" options={{ title: "Other Kid Detail" }} />
+          <Stack.Screen name="grownup-link/[id]" options={{ title: "Grownup Contact" }} />
+          <Stack.Screen name="context/[id]" options={{ title: "Context Detail" }} />
         </Stack>
       </WebPhonePreview>
     </AppStoreProvider>

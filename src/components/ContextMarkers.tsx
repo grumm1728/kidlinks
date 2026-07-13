@@ -1,11 +1,11 @@
 import { StyleSheet, Text, View } from "react-native";
 
 import { colors } from "@/theme/colors";
-import type { Tag } from "@/types/models";
+import type { Context } from "@/types/models";
 
-type TagMarkerMode = "dots" | "initials" | "chips";
+type ContextMarkerMode = "dots" | "initials" | "chips";
 
-const tagColors = [
+const contextColors = [
   { ink: "#1E78FF", soft: "#EAF3FF" },
   { ink: "#14B37D", soft: "#E7F7F0" },
   { ink: "#F46F52", soft: "#FFF0EC" },
@@ -16,35 +16,53 @@ const tagColors = [
   { ink: "#637083", soft: "#EEF2F7" }
 ];
 
-export const TagMarkers = ({
-  tags,
+export const ContextMarkers = ({
+  contexts,
   mode = "initials"
 }: {
-  tags: Tag[];
-  mode?: TagMarkerMode;
+  contexts: Context[];
+  mode?: ContextMarkerMode;
 }) => {
-  if (tags.length === 0) return null;
+  if (contexts.length === 0) return null;
 
   return (
     <View style={styles.row}>
-      {tags.map((tag) => {
-        const tagColor = getTagColor(tag.id || tag.name);
+      {contexts.map((context) => {
+        const contextColor = getContextColor(context.id || context.name);
 
         if (mode === "dots") {
-          return <View key={tag.id} style={[styles.dot, { backgroundColor: tagColor.ink }]} />;
+          return (
+            <View
+              key={context.id}
+              style={[styles.dot, { backgroundColor: contextColor.ink }]}
+            />
+          );
         }
 
         if (mode === "chips") {
           return (
-            <View key={tag.id} style={[styles.chip, { borderColor: tagColor.soft, backgroundColor: tagColor.soft }]}>
-              <Text style={[styles.chipLabel, { color: tagColor.ink }]}>{tag.name}</Text>
+            <View
+              key={context.id}
+              style={[
+                styles.chip,
+                { borderColor: contextColor.soft, backgroundColor: contextColor.soft }
+              ]}
+            >
+              <Text style={[styles.chipLabel, { color: contextColor.ink }]}>
+                {context.name}
+              </Text>
             </View>
           );
         }
 
         return (
-          <View key={tag.id} style={[styles.initialBadge, { backgroundColor: tagColor.soft }]}>
-            <Text style={[styles.initialLabel, { color: tagColor.ink }]}>{getTagInitials(tag.name)}</Text>
+          <View
+            key={context.id}
+            style={[styles.initialBadge, { backgroundColor: contextColor.soft }]}
+          >
+            <Text style={[styles.initialLabel, { color: contextColor.ink }]}>
+              {getContextInitials(context.name)}
+            </Text>
           </View>
         );
       })}
@@ -52,7 +70,7 @@ export const TagMarkers = ({
   );
 };
 
-const getTagInitials = (name: string) => {
+const getContextInitials = (name: string) => {
   const lowerName = name.toLowerCase();
   if (lowerName.includes("kindergarten")) return "K";
   if (lowerName.includes("first")) return "1";
@@ -64,12 +82,16 @@ const getTagInitials = (name: string) => {
   const words = name.replace(/[^a-zA-Z0-9 ]/g, " ").split(" ").filter(Boolean);
   if (words.length === 0) return "?";
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return words.slice(0, 2).map((word) => word[0]).join("").toUpperCase();
+  return words
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
 };
 
-const getTagColor = (value: string) => {
+const getContextColor = (value: string) => {
   const hash = value.split("").reduce((sum, character) => sum + character.charCodeAt(0), 0);
-  return tagColors[hash % tagColors.length];
+  return contextColors[hash % contextColors.length];
 };
 
 const styles = StyleSheet.create({

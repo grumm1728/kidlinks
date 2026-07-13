@@ -1,71 +1,76 @@
-export type ParentRole =
-  | "mom"
-  | "dad"
-  | "guardian"
-  | "stepparent"
-  | "grandparent"
-  | "nanny"
-  | "other";
+export const APP_DATA_SCHEMA_VERSION = 2 as const;
 
-export type ParentLinkStatus = "placeholder" | "linked" | "missing_contact";
+export type KidRelationshipLevel = "acquaintance" | "friend" | "bestie";
+export type GrownupLinkStatus = "placeholder" | "linked";
+export type ExternalContactSource = "mock" | "apple";
+export type ExternalContactReferenceHealth = "unknown" | "available" | "missing" | "stale";
 
-export interface Child {
+export interface MyKid {
   id: string;
   name: string;
   nickname?: string;
   school?: string;
 }
 
-export interface Friend {
+export interface OtherKid {
   id: string;
   name: string;
   notes?: string;
-  childIds: string[];
-  tagIds: string[];
 }
 
-export interface ParentLink {
+export interface KidRelationship {
   id: string;
-  friendId: string;
-  role: ParentRole;
-  contactRefId?: string;
-  displayName?: string;
-  phone?: string;
-  email?: string;
+  myKidId: string;
+  otherKidId: string;
+  contextIds: string[];
+  level: KidRelationshipLevel;
   notes?: string;
-  householdGroupId?: string;
-  status: ParentLinkStatus;
 }
 
-export interface ContactRef {
-  id: string;
-  source: "mock" | "apple" | "manual";
-  externalIdentifier?: string;
-  fullName: string;
-  phoneNumbers: string[];
-  emails: string[];
-  imageUri?: string;
-  lastSyncedAt?: string;
-}
-
-export interface Tag {
+export interface Context {
   id: string;
   name: string;
-  childId?: string;
-  schoolYear?: string;
+  scopedMyKidId?: string;
+  periodLabel?: string;
+}
+
+export interface Grownup {
+  id: string;
+  name?: string;
+  notes?: string;
+  externalContactReferenceId?: string;
+}
+
+export interface GrownupLink {
+  id: string;
+  otherKidId: string;
+  grownupId: string;
+  status: GrownupLinkStatus;
+  notes?: string;
+}
+
+export interface ExternalContactReference {
+  id: string;
+  source: ExternalContactSource;
+  externalIdentifier: string;
+  health: ExternalContactReferenceHealth;
+  lastCheckedAt?: string;
 }
 
 export interface AppData {
-  children: Child[];
-  friends: Friend[];
-  parentLinks: ParentLink[];
-  contacts: ContactRef[];
-  tags: Tag[];
+  schemaVersion: typeof APP_DATA_SCHEMA_VERSION;
+  myKids: MyKid[];
+  otherKids: OtherKid[];
+  kidRelationships: KidRelationship[];
+  contexts: Context[];
+  grownups: Grownup[];
+  grownupLinks: GrownupLink[];
+  externalContactReferences: ExternalContactReference[];
 }
 
-export interface ChildNetworkSummary {
-  child: Child;
-  friends: Friend[];
-  parentCount: number;
-  tagCount: number;
+export interface MyKidNetworkSummary {
+  myKid: MyKid;
+  otherKids: OtherKid[];
+  grownupLinkCount: number;
+  contextCount: number;
 }

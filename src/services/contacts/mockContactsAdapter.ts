@@ -1,23 +1,44 @@
 import { Alert } from "react-native";
 
-import { seedData } from "@/data/seed";
-import type { ContactRef } from "@/types/models";
-import type { ContactsAdapter } from "@/services/contacts/types";
+import type {
+  ContactsAdapter,
+  CreateExternalContactInput,
+  ExternalContact
+} from "@/services/contacts/types";
 
-const contacts = seedData.contacts;
+const contacts: ExternalContact[] = [
+  {
+    id: "mock-contact-1",
+    fullName: "Maya Patel",
+    phoneNumbers: ["(415) 555-0101"],
+    emails: ["maya.patel@example.com"]
+  },
+  {
+    id: "mock-contact-2",
+    fullName: "Chris Kim",
+    phoneNumbers: ["(415) 555-0102"],
+    emails: ["chris.kim@example.com"]
+  },
+  {
+    id: "mock-contact-3",
+    fullName: "Elena Garcia",
+    phoneNumbers: ["(415) 555-0103"],
+    emails: ["elena.garcia@example.com"]
+  }
+];
 
 export class MockContactsAdapter implements ContactsAdapter {
-  async getAllContacts(): Promise<ContactRef[]> {
-    return contacts;
+  async getAllContacts(): Promise<ExternalContact[]> {
+    return [...contacts];
   }
 
-  async getContactById(id: string): Promise<ContactRef | undefined> {
+  async getContactById(id: string): Promise<ExternalContact | undefined> {
     return contacts.find((contact) => contact.id === id);
   }
 
-  async searchContacts(query: string): Promise<ContactRef[]> {
+  async searchContacts(query: string): Promise<ExternalContact[]> {
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return contacts;
+    if (!normalized) return [...contacts];
     return contacts.filter((contact) => {
       return (
         contact.fullName.toLowerCase().includes(normalized) ||
@@ -27,20 +48,25 @@ export class MockContactsAdapter implements ContactsAdapter {
     });
   }
 
+  async createContact(input: CreateExternalContactInput): Promise<ExternalContact> {
+    const contact: ExternalContact = {
+      id: `mock-contact-${Math.random().toString(36).slice(2, 10)}`,
+      fullName: input.fullName.trim() || "New grownup",
+      phoneNumbers: [],
+      emails: []
+    };
+    contacts.push(contact);
+    Alert.alert("Contact Created", `${contact.fullName} is now available in the mock Contacts app.`);
+    return contact;
+  }
+
   async openContact(contactId: string): Promise<void> {
     const match = contacts.find((contact) => contact.id === contactId);
     Alert.alert(
-      "Native Contacts Later",
+      "Open Contact",
       match
-        ? `A future native adapter will open ${match.fullName} in Apple Contacts.`
-        : "A future native adapter will open this contact in Apple Contacts."
+        ? `${match.fullName} would open in the phone's Contacts app.`
+        : "This contact is no longer available in the phone's Contacts app."
     );
-  }
-
-  async refreshContacts(): Promise<ContactRef[]> {
-    return contacts.map((contact) => ({
-      ...contact,
-      lastSyncedAt: new Date().toISOString()
-    }));
   }
 }

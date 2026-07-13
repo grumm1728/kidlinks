@@ -1,27 +1,24 @@
-import type { ParentRole } from "@/types/models";
+import type { GrownupLinkStatus, KidRelationshipLevel } from "@/types/models";
 
-export interface ChildFormValues {
+export interface MyKidFormValues {
   name: string;
   nickname: string;
   school: string;
 }
 
-export interface FriendFormValues {
+export interface OtherKidFormValues {
   name: string;
-  childIds: string[];
+  myKidIds: string[];
   notes: string;
-  selectedExistingTagIds: string[];
-  newTagName: string;
+  selectedContextIds: string[];
+  newContextName: string;
+  relationshipLevel?: KidRelationshipLevel;
 }
 
-export interface ParentFormValues {
-  friendId: string;
-  role: ParentRole;
-  mode: "placeholder" | "linked";
-  displayName: string;
-  phone: string;
-  email: string;
+export interface GrownupLinkFormValues {
+  otherKidId: string;
+  status: GrownupLinkStatus;
+  name: string;
   notes: string;
-  householdGroupId: string;
-  contactRefId: string;
+  externalContactIdentifier: string;
 }

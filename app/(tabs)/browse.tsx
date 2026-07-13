@@ -3,7 +3,12 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 
 import { Chip } from "@/components/Chip";
-import { ChildCompactRow, CompactListHeader, FriendCompactRow, MetricCompactRow } from "@/components/CompactRows";
+import {
+  CompactListHeader,
+  MetricCompactRow,
+  MyKidCompactRow,
+  OtherKidCompactRow
+} from "@/components/CompactRows";
 import { EmptyState } from "@/components/EmptyState";
 import { Screen } from "@/components/Screen";
 import { SearchInput } from "@/components/SearchInput";
@@ -12,89 +17,149 @@ import { useAppStore } from "@/hooks/useAppStore";
 import { getFamilyPalette } from "@/theme/familyColors";
 
 export default function BrowseScreen() {
-  const { data, getChild, getParentsForFriend, getTagsForFriend } = useAppStore();
+  const {
+    data,
+    getContextsForRelationship,
+    getExternalContactReference,
+    getGrownup,
+    getGrownupLinksForOtherKid,
+    getMyKid,
+    getRelationshipsForOtherKid
+  } = useAppStore();
   const [query, setQuery] = useState("");
-  const [attentionChildId, setAttentionChildId] = useState("");
-  const [attentionTagId, setAttentionTagId] = useState("");
-
+  const [attentionMyKidId, setAttentionMyKidId] = useState("");
+  const [attentionContextId, setAttentionContextId] = useState("");
   const normalized = query.trim().toLowerCase();
 
   const browseMatches = useMemo(() => {
-    const childMatches = data.children.filter((child) => {
+    const myKidMatches = data.myKids.filter((myKid) => {
       if (!normalized) return true;
-      return `${child.name} ${child.nickname || ""} ${child.school || ""}`.toLowerCase().includes(normalized);
+      return `${myKid.name} ${myKid.nickname || ""} ${myKid.school || ""}`
+        .toLowerCase()
+        .includes(normalized);
     });
 
-    const friendMatches = data.friends.filter((friend) => {
+    const otherKidMatches = data.otherKids.filter((otherKid) => {
       if (!normalized) return true;
-      const childNames = friend.childIds.map((childId) => getChild(childId)?.name || "").join(" ");
-      const tagNames = getTagsForFriend(friend)
-        .map((tag) => tag.name)
+      const relationships = data.kidRelationships.filter(
+        (relationship) => relationship.otherKidId === otherKid.id
+      );
+      const myKidNames = relationships
+        .map((relationship) =>
+          data.myKids.find((myKid) => myKid.id === relationship.myKidId)?.name || ""
+        )
         .join(" ");
-      return `${friend.name} ${friend.notes || ""} ${childNames} ${tagNames}`.toLowerCase().includes(normalized);
+      const contextNames = relationships
+        .flatMap((relationship) => relationship.contextIds)
+        .map((contextId) => data.contexts.find((context) => context.id === contextId)?.name || "")
+        .join(" ");
+      return `${otherKid.name} ${otherKid.notes || ""} ${myKidNames} ${contextNames}`
+        .toLowerCase()
+        .includes(normalized);
     });
 
-    const tagMatches = data.tags.filter((tag) => {
+    const contextMatches = data.contexts.filter((context) => {
       if (!normalized) return true;
-      const scopedChildName = tag.childId ? getChild(tag.childId)?.name || "" : "";
-      return `${tag.name} ${scopedChildName} ${tag.schoolYear || ""}`.toLowerCase().includes(normalized);
+      const scopedMyKidName = context.scopedMyKidId
+        ? data.myKids.find((myKid) => myKid.id === context.scopedMyKidId)?.name || ""
+        : "";
+      return `${context.name} ${scopedMyKidName} ${context.periodLabel || ""}`
+        .toLowerCase()
+        .includes(normalized);
     });
 
-    return { childMatches, friendMatches, tagMatches };
-  }, [data.children, data.friends, data.tags, getChild, getTagsForFriend, normalized]);
+    return { myKidMatches, otherKidMatches, contextMatches };
+  }, [data, normalized]);
 
-  const friendsNeedingAttention = browseMatches.friendMatches.filter((friend) => {
-    const parents = getParentsForFriend(friend.id);
-    const missingOrPlaceholderOnly = parents.length === 0 || parents.every((parent) => parent.status !== "linked");
-    const childMatches = !attentionChildId || friend.childIds.includes(attentionChildId);
-    const tagMatches = !attentionTagId || friend.tagIds.includes(attentionTagId);
-    return missingOrPlaceholderOnly && childMatches && tagMatches;
+  const otherKidsNeedingAttention = browseMatches.otherKidMatches.filter((otherKid) => {
+    const relationships = getRelationshipsForOtherKid(otherKid.id);
+    const grownupLinks = getGrownupLinksForOtherKid(otherKid.id);
+    const hasAvailableContact = grownupLinks.some((link) => {
+      const grownup = getGrownup(link.grownupId);
+      const reference = getExternalContactReference(grownup?.externalContactReferenceId);
+      return link.status === "linked" && reference?.health === "available";
+    });
+    const myKidMatches =
+      !attentionMyKidId ||
+      relationships.some((relationship) => relationship.myKidId === attentionMyKidId);
+    const contextMatches =
+      !attentionContextId ||
+      relationships.some((relationship) =>
+        relationship.contextIds.includes(attentionContextId)
+      );
+    return !hasAvailableContact && myKidMatches && contextMatches;
   });
   const hasAnyMatches =
-    browseMatches.childMatches.length > 0 ||
-    browseMatches.friendMatches.length > 0 ||
-    browseMatches.tagMatches.length > 0;
+    browseMatches.myKidMatches.length > 0 ||
+    browseMatches.otherKidMatches.length > 0 ||
+    browseMatches.contextMatches.length > 0;
 
   return (
     <Screen scroll>
-      <SearchInput value={query} onChangeText={setQuery} placeholder="Search kids, friends, tags, notes" />
+      <SearchInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search My Kids, Other Kids, Contexts, notes"
+      />
 
       {!hasAnyMatches ? (
-        <EmptyState title="No browse matches" message="Try a kid, friend, tag, school, or note from your current network." />
+        <EmptyState
+          title="No browse matches"
+          message="Try a person, Context, school, or note from the current network."
+        />
       ) : null}
 
-      <SectionCard title="Browse By Child">
-        <CompactListHeader label="Child" metric="Friends" />
-        {browseMatches.childMatches.map((child, index) => {
-          const friendCount = data.friends.filter((friend) => friend.childIds.includes(child.id)).length;
-          const familyPalette = getFamilyPalette(child.id, index);
+      <SectionCard title="Browse My Kids">
+        <CompactListHeader label="My Kid" metric="Other Kids" />
+        {browseMatches.myKidMatches.map((myKid, index) => {
+          const otherKidCount = data.kidRelationships.filter(
+            (relationship) => relationship.myKidId === myKid.id
+          ).length;
+          const familyPalette = getFamilyPalette(myKid.id, index);
           return (
-            <ChildCompactRow
-              key={child.id}
-              title={child.name}
-              subtitle={child.school || "No school"}
-              friendCount={friendCount}
+            <MyKidCompactRow
+              key={myKid.id}
+              title={myKid.name}
+              subtitle={myKid.school || "No school"}
+              otherKidCount={otherKidCount}
               accentColor={familyPalette.accent}
               backgroundColor={familyPalette.soft}
-              onPress={() => router.push(`/child/${child.id}`)}
+              onPress={() => router.push(`/my-kid/${myKid.id}` as never)}
             />
           );
         })}
       </SectionCard>
 
-      <SectionCard title="Browse By Friend">
-        <CompactListHeader label="Friend" metric="Grownups" />
-        {browseMatches.friendMatches.map((friend) => {
-          const primaryChildIndex = data.children.findIndex((child) => child.id === friend.childIds[0]);
-          const familyPalette = getFamilyPalette(friend.childIds[0] || friend.id, primaryChildIndex);
-          const grownupCount = getParentsForFriend(friend.id).length;
+      <SectionCard title="Browse Other Kids">
+        <CompactListHeader label="Other Kid" metric="Grownups" />
+        {browseMatches.otherKidMatches.map((otherKid) => {
+          const relationships = getRelationshipsForOtherKid(otherKid.id);
+          const primaryRelationship = relationships[0];
+          const primaryMyKidIndex = data.myKids.findIndex(
+            (myKid) => myKid.id === primaryRelationship?.myKidId
+          );
+          const familyPalette = getFamilyPalette(
+            primaryRelationship?.myKidId || otherKid.id,
+            primaryMyKidIndex
+          );
+          const contexts = Array.from(
+            new Map(
+              relationships
+                .flatMap((relationship) => getContextsForRelationship(relationship))
+                .map((context) => [context.id, context])
+            ).values()
+          );
           return (
-            <FriendCompactRow
-              key={friend.id}
-              friend={friend}
-              subtitle={friend.childIds.map((childId) => getChild(childId)?.name).filter(Boolean).join(", ")}
-              tags={getTagsForFriend(friend)}
-              grownupCount={grownupCount}
+            <OtherKidCompactRow
+              key={otherKid.id}
+              otherKid={otherKid}
+              myKidId={primaryRelationship?.myKidId}
+              subtitle={relationships
+                .map((relationship) => getMyKid(relationship.myKidId)?.name)
+                .filter(Boolean)
+                .join(", ")}
+              contexts={contexts}
+              grownupCount={getGrownupLinksForOtherKid(otherKid.id).length}
               accentColor={familyPalette.accent}
               backgroundColor={familyPalette.tint}
             />
@@ -102,51 +167,91 @@ export default function BrowseScreen() {
         })}
       </SectionCard>
 
-      <SectionCard title="Browse By Tag">
-        <CompactListHeader label="Tag" metric="Friends" />
-        {browseMatches.tagMatches.map((tag, index) => (
+      <SectionCard title="Browse Contexts">
+        <CompactListHeader label="Context" metric="Links" />
+        {browseMatches.contextMatches.map((context, index) => (
           <MetricCompactRow
-            key={tag.id}
-            title={tag.name}
-            subtitle={getTagSubtitle(tag, tag.childId ? getChild(tag.childId)?.name : undefined)}
-            metric={data.friends.filter((friend) => friend.tagIds.includes(tag.id)).length}
-            icon="pricetag"
-            accentColor={getFamilyPalette(tag.id, index).accent}
-            backgroundColor={getFamilyPalette(tag.id, index).soft}
-            onPress={() => router.push(`/tag/${tag.id}`)}
+            key={context.id}
+            title={context.name}
+            subtitle={getContextSubtitle(
+              context,
+              context.scopedMyKidId ? getMyKid(context.scopedMyKidId)?.name : undefined
+            )}
+            metric={
+              data.kidRelationships.filter((relationship) =>
+                relationship.contextIds.includes(context.id)
+              ).length
+            }
+            icon="layers"
+            accentColor={getFamilyPalette(context.id, index).accent}
+            backgroundColor={getFamilyPalette(context.id, index).soft}
+            onPress={() => router.push(`/context/${context.id}` as never)}
           />
         ))}
       </SectionCard>
 
-      <SectionCard title="Needs Attention" subtitle="Use this as the weekly cleanup loop for missing or placeholder-only grownups.">
+      <SectionCard
+        title="Needs Attention"
+        subtitle="Find Other Kids whose Grownup does not have an available phone contact."
+      >
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <Chip label="All kids" selected={!attentionChildId} onPress={() => setAttentionChildId("")} />
-          {data.children.map((child) => (
-            <Chip key={child.id} label={child.name} selected={attentionChildId === child.id} onPress={() => setAttentionChildId(child.id)} />
+          <Chip
+            label="All My Kids"
+            selected={!attentionMyKidId}
+            onPress={() => setAttentionMyKidId("")}
+          />
+          {data.myKids.map((myKid) => (
+            <Chip
+              key={myKid.id}
+              label={myKid.name}
+              selected={attentionMyKidId === myKid.id}
+              onPress={() => setAttentionMyKidId(myKid.id)}
+            />
           ))}
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <Chip label="All tags" selected={!attentionTagId} onPress={() => setAttentionTagId("")} />
-          {data.tags.map((tag) => (
-            <Chip key={tag.id} label={tag.name} selected={attentionTagId === tag.id} onPress={() => setAttentionTagId(tag.id)} />
+          <Chip
+            label="All Contexts"
+            selected={!attentionContextId}
+            onPress={() => setAttentionContextId("")}
+          />
+          {data.contexts.map((context) => (
+            <Chip
+              key={context.id}
+              label={context.name}
+              selected={attentionContextId === context.id}
+              onPress={() => setAttentionContextId(context.id)}
+            />
           ))}
         </View>
-        {friendsNeedingAttention.length === 0 ? (
-          <EmptyState title="No attention items" message="No matching friend records need grownup cleanup right now." />
+        {otherKidsNeedingAttention.length === 0 ? (
+          <EmptyState
+            title="No attention items"
+            message="Every matching Other Kid has an available Grownup contact."
+          />
         ) : (
           <>
-            <CompactListHeader label="Friend" metric="Grownups" />
-            {friendsNeedingAttention.map((friend) => {
-              const primaryChildIndex = data.children.findIndex((child) => child.id === friend.childIds[0]);
-              const familyPalette = getFamilyPalette(friend.childIds[0] || friend.id, primaryChildIndex);
-              const grownupCount = getParentsForFriend(friend.id).length;
+            <CompactListHeader label="Other Kid" metric="Grownups" />
+            {otherKidsNeedingAttention.map((otherKid) => {
+              const relationships = getRelationshipsForOtherKid(otherKid.id);
+              const relationship =
+                relationships.find((item) => item.myKidId === attentionMyKidId) ||
+                relationships[0];
+              const primaryMyKidIndex = data.myKids.findIndex(
+                (myKid) => myKid.id === relationship?.myKidId
+              );
+              const familyPalette = getFamilyPalette(
+                relationship?.myKidId || otherKid.id,
+                primaryMyKidIndex
+              );
               return (
-                <FriendCompactRow
-                  key={friend.id}
-                  friend={friend}
-                  subtitle={friend.childIds.map((childId) => getChild(childId)?.name).filter(Boolean).join(", ")}
-                  tags={getTagsForFriend(friend)}
-                  grownupCount={grownupCount}
+                <OtherKidCompactRow
+                  key={otherKid.id}
+                  otherKid={otherKid}
+                  myKidId={relationship?.myKidId}
+                  subtitle={relationship ? getMyKid(relationship.myKidId)?.name : undefined}
+                  contexts={relationship ? getContextsForRelationship(relationship) : []}
+                  grownupCount={getGrownupLinksForOtherKid(otherKid.id).length}
                   accentColor={familyPalette.accent}
                   backgroundColor={familyPalette.tint}
                 />
@@ -159,5 +264,7 @@ export default function BrowseScreen() {
   );
 }
 
-const getTagSubtitle = (tag: { childId?: string; schoolYear?: string }, childName?: string) =>
-  [childName, tag.schoolYear].filter(Boolean).join(" - ");
+const getContextSubtitle = (
+  context: { scopedMyKidId?: string; periodLabel?: string },
+  myKidName?: string
+) => [myKidName, context.periodLabel].filter(Boolean).join(" - ");

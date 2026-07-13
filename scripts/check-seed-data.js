@@ -42,26 +42,37 @@ const checkGroups = (label, source, expectedGroups) => {
     const pattern = new RegExp(`key: "${key}",\\s+names: \\[(.*?)\\]`, "s");
     const match = source.match(pattern);
     if (!match) {
-      failures.push(`Missing ${label} friend group "${key}"`);
+      failures.push(`Missing ${label} Other Kid group "${key}"`);
       continue;
     }
 
     const actualCount = [...match[1].matchAll(/"[^"]+"/g)].length;
     if (actualCount !== expectedCount) {
-      failures.push(`Expected ${expectedCount} friends for ${label} "${key}", found ${actualCount}`);
+      failures.push(`Expected ${expectedCount} Other Kids for ${label} "${key}", found ${actualCount}`);
     }
   }
 };
 
-checkGroups("Ella", getSection("const ellaFriendGroups", "const ellaFriends"), expectedEllaGroups);
-checkGroups("Ivy", getSection("const ivyFriendGroups", "const ivyFriends"), expectedIvyGroups);
+checkGroups("Ella", getSection("const ellaGroups", "const ivyGroups"), expectedEllaGroups);
+checkGroups("Ivy", getSection("const ivyGroups", "const buildGroupRecords"), expectedIvyGroups);
 
-if (!seed.includes('childIds: ["child-ella", "child-max"]')) {
-  failures.push("Expected at least one shared Ella/Max friend in seed data");
+if (
+  !seed.includes('id: "relationship-my-kid-ella-other-kid-shared-noah"') ||
+  !seed.includes('id: "relationship-my-kid-max-other-kid-shared-noah"')
+) {
+  failures.push("Expected at least one Other Kid shared by Ella and Max");
 }
 
-if (!seed.includes('{ id: "child-ivy", name: "Ivy", school: "Lincoln Elementary" }')) {
-  failures.push("Expected Ivy to be present as the third child");
+if (!seed.includes('{ id: "my-kid-ivy", name: "Ivy", school: "Lincoln Elementary" }')) {
+  failures.push("Expected Ivy to be present as the third My Kid");
+}
+
+if (!seed.includes('level: "acquaintance"')) {
+  failures.push("Expected seeded Kid Relationships to default to acquaintance");
+}
+
+if (seed.includes("phoneNumbers:") || seed.includes("emails:")) {
+  failures.push("App-owned seed data must not contain phone numbers or email addresses");
 }
 
 if (failures.length > 0) {

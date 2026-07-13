@@ -2,10 +2,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { TagMarkers } from "@/components/TagMarkers";
+import { ContextMarkers } from "@/components/ContextMarkers";
 import { colors } from "@/theme/colors";
 import { spacing } from "@/theme/spacing";
-import type { Friend, Tag } from "@/types/models";
+import type { Context, OtherKid } from "@/types/models";
 
 export const CompactListHeader = ({
   label,
@@ -20,17 +20,17 @@ export const CompactListHeader = ({
   </View>
 );
 
-export const ChildCompactRow = ({
+export const MyKidCompactRow = ({
   title,
   subtitle,
-  friendCount,
+  otherKidCount,
   accentColor,
   backgroundColor,
   onPress
 }: {
   title: string;
   subtitle?: string;
-  friendCount: number;
+  otherKidCount: number;
   accentColor: string;
   backgroundColor: string;
   onPress: () => void;
@@ -47,7 +47,7 @@ export const ChildCompactRow = ({
       {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
     </View>
     <View style={styles.metricCell}>
-      <Text style={styles.metricCount}>{friendCount}</Text>
+      <Text style={styles.metricCount}>{otherKidCount}</Text>
     </View>
   </Pressable>
 );
@@ -86,32 +86,39 @@ export const MetricCompactRow = ({
   </Pressable>
 );
 
-export const FriendCompactRow = ({
-  friend,
+export const OtherKidCompactRow = ({
+  otherKid,
+  myKidId,
   subtitle,
-  tags,
+  contexts,
   grownupCount,
   accentColor,
   backgroundColor
 }: {
-  friend: Friend;
+  otherKid: OtherKid;
+  myKidId?: string;
   subtitle?: string;
-  tags: Tag[];
+  contexts: Context[];
   grownupCount: number;
   accentColor: string;
   backgroundColor: string;
 }) => (
   <Pressable
-    onPress={() => router.push(`/friend/${friend.id}`)}
+    onPress={() =>
+      router.push({
+        pathname: "/other-kid/[id]" as never,
+        params: { id: otherKid.id, ...(myKidId ? { myKidId } : {}) }
+      })
+    }
     style={[styles.compactRow, { borderLeftColor: accentColor, backgroundColor }]}
   >
     <View style={[styles.avatar, { backgroundColor: accentColor }]}>
       <Ionicons name="person" size={16} color="white" />
     </View>
     <View style={styles.rowCopy}>
-      <Text style={styles.rowTitle}>{friend.name}</Text>
+      <Text style={styles.rowTitle}>{otherKid.name}</Text>
       {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
-      <TagMarkers tags={tags} mode="initials" />
+      <ContextMarkers contexts={contexts} mode="initials" />
     </View>
     <View style={styles.metricCell}>
       <Text style={[styles.metricCount, grownupCount === 0 && styles.metricMissing]}>

@@ -1,11 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { coerceAppData } from "@/data/legacyMigration";
 import { seedData } from "@/data/seed";
-import type { AppData, Child, ContactRef, Friend, ParentLink, Tag } from "@/types/models";
+import { APP_DATA_SCHEMA_VERSION, type AppData } from "@/types/models";
 
 const LEGACY_STORAGE_KEY = "kidlinks-app-data-v1";
-const MOCK_STORAGE_KEY = "kidlinks-mock-data-v1";
-const PERSONAL_STORAGE_KEY = "kidlinks-personal-data-v1";
+const LEGACY_MOCK_STORAGE_KEY = "kidlinks-mock-data-v1";
+const LEGACY_PERSONAL_STORAGE_KEY = "kidlinks-personal-data-v1";
+const MOCK_STORAGE_KEY = "kidlinks-mock-data-v2";
+const PERSONAL_STORAGE_KEY = "kidlinks-personal-data-v2";
 const SETTINGS_STORAGE_KEY = "kidlinks-settings-v1";
 
 export type DataSource = "mock" | "personal";
@@ -27,11 +30,14 @@ export interface RelationshipRepository {
 }
 
 export const blankData: AppData = {
-  children: [],
-  friends: [],
-  parentLinks: [],
-  contacts: [],
-  tags: []
+  schemaVersion: APP_DATA_SCHEMA_VERSION,
+  myKids: [],
+  otherKids: [],
+  kidRelationships: [],
+  contexts: [],
+  grownups: [],
+  grownupLinks: [],
+  externalContactReferences: []
 };
 
 export class LocalRelationshipRepository implements RelationshipRepository {
@@ -75,27 +81,36 @@ export class LocalRelationshipRepository implements RelationshipRepository {
   private async loadDataForSource(dataSource: DataSource): Promise<AppData> {
     const storageKey = getStorageKey(dataSource);
     const stored = await AsyncStorage.getItem(storageKey);
-    const legacyStored = dataSource === "mock" ? await AsyncStorage.getItem(LEGACY_STORAGE_KEY) : null;
-    const dataToParse = stored || legacyStored;
-    if (!dataToParse) {
-      const initialData = getDefaultData(dataSource);
-      await this.save(initialData, dataSource);
-      return initialData;
+    const currentData = parseStoredData(stored);
+    if (currentData) return currentData;
+
+    const legacyKeys =
+      dataSource === "personal"
+        ? [LEGACY_PERSONAL_STORAGE_KEY]
+        : [LEGACY_MOCK_STORAGE_KEY, LEGACY_STORAGE_KEY];
+
+    for (const legacyKey of legacyKeys) {
+      const migratedData = parseStoredData(await AsyncStorage.getItem(legacyKey));
+      if (migratedData) {
+        await this.save(migratedData, dataSource);
+        return migratedData;
+      }
     }
 
-    try {
-      const parsedData = JSON.parse(dataToParse) as AppData;
-      if (!stored && legacyStored) {
-        await this.save(parsedData, dataSource);
-      }
-      return parsedData;
-    } catch {
-      const reset = getDefaultData(dataSource);
-      await this.save(reset, dataSource);
-      return reset;
-    }
+    const initialData = getDefaultData(dataSource);
+    await this.save(initialData, dataSource);
+    return initialData;
   }
 }
+
+const parseStoredData = (stored: string | null): AppData | undefined => {
+  if (!stored) return undefined;
+  try {
+    return coerceAppData(JSON.parse(stored));
+  } catch {
+    return undefined;
+  }
+};
 
 const getStorageKey = (dataSource: DataSource) =>
   dataSource === "personal" ? PERSONAL_STORAGE_KEY : MOCK_STORAGE_KEY;
@@ -105,20 +120,3 @@ const getDefaultData = (dataSource: DataSource): AppData =>
 
 export const createId = (prefix: string) =>
   `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
-
-export const dedupeById = <T extends { id: string }>(items: T[]) => {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    if (seen.has(item.id)) return false;
-    seen.add(item.id);
-    return true;
-  });
-};
-
-export const mergeTag = (tags: Tag[], incoming: Tag) => dedupeById([...tags, incoming]);
-export const mergeFriend = (friends: Friend[], incoming: Friend) => dedupeById([...friends, incoming]);
-export const mergeParentLink = (links: ParentLink[], incoming: ParentLink) =>
-  dedupeById([...links, incoming]);
-export const mergeContact = (contacts: ContactRef[], incoming: ContactRef) =>
-  dedupeById([...contacts, incoming]);
-export const mergeChild = (children: Child[], incoming: Child) => dedupeById([...children, incoming]);

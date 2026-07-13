@@ -7,31 +7,43 @@ import { CompactListHeader, MetricCompactRow } from "@/components/CompactRows";
 import { KidLinksButton } from "@/components/KidLinksButton";
 import { Screen } from "@/components/Screen";
 import { SectionCard } from "@/components/SectionCard";
+import { coerceAppData } from "@/data/legacyMigration";
 import type { DataSource } from "@/data/repository";
 import { useAppStore } from "@/hooks/useAppStore";
 import { colors } from "@/theme/colors";
 import { getFamilyPalette } from "@/theme/familyColors";
 import { spacing } from "@/theme/spacing";
-import type { AppData } from "@/types/models";
 
 export default function SettingsScreen() {
-  const { data, dataSource, addTag, deleteTag, getChild, importPersonalData, refreshContacts, resetData, setDataSource } = useAppStore();
-  const [tagName, setTagName] = useState("");
+  const {
+    data,
+    dataSource,
+    addContext,
+    deleteContext,
+    getMyKid,
+    importPersonalData,
+    refreshExternalContactReferences,
+    resetData,
+    setDataSource
+  } = useAppStore();
+  const [contextName, setContextName] = useState("");
   const [backupMessage, setBackupMessage] = useState("");
 
-  const tagUsage = useMemo(
+  const contextUsage = useMemo(
     () =>
-      data.tags.map((tag) => ({
-        tag,
-        friendCount: data.friends.filter((friend) => friend.tagIds.includes(tag.id)).length
+      data.contexts.map((context) => ({
+        context,
+        relationshipCount: data.kidRelationships.filter((relationship) =>
+          relationship.contextIds.includes(context.id)
+        ).length
       })),
-    [data.friends, data.tags]
+    [data.contexts, data.kidRelationships]
   );
 
-  const handleAddTag = async () => {
-    if (!tagName.trim()) return;
-    await addTag(tagName);
-    setTagName("");
+  const handleAddContext = async () => {
+    if (!contextName.trim()) return;
+    await addContext(contextName);
+    setContextName("");
   };
 
   const exportPersonalData = async () => {
@@ -44,7 +56,7 @@ export default function SettingsScreen() {
       {
         exportedAt: new Date().toISOString(),
         app: "KidLinks",
-        version: 1,
+        version: 2,
         data
       },
       null,
@@ -105,8 +117,7 @@ export default function SettingsScreen() {
       if (!file) return;
 
       try {
-        const parsed = JSON.parse(await file.text()) as unknown;
-        const importedData = getBackupData(parsed);
+        const importedData = coerceAppData(JSON.parse(await file.text()) as unknown);
         if (!importedData) {
           setBackupMessage("That file does not look like a KidLinks backup.");
           return;
@@ -125,7 +136,7 @@ export default function SettingsScreen() {
     <Screen scroll>
       <SectionCard
         title="Data View"
-        subtitle="Switch between generated sample records and the personal records stored on this device."
+        subtitle="Switch between generated sample records and personal records stored on this device."
       >
         <View style={styles.sourceToggle}>
           {DATA_SOURCE_OPTIONS.map((option) => {
@@ -141,7 +152,12 @@ export default function SettingsScreen() {
                 <Text style={[styles.sourceTitle, isSelected && styles.sourceTitleSelected]}>
                   {option.label}
                 </Text>
-                <Text style={[styles.sourceDescription, isSelected && styles.sourceDescriptionSelected]}>
+                <Text
+                  style={[
+                    styles.sourceDescription,
+                    isSelected && styles.sourceDescriptionSelected
+                  ]}
+                >
                   {option.description}
                 </Text>
               </Pressable>
@@ -149,48 +165,68 @@ export default function SettingsScreen() {
           })}
         </View>
         <View style={styles.dataStats}>
-          <Text style={styles.stat}>{data.children.length} kids</Text>
-          <Text style={styles.stat}>{data.friends.length} friends</Text>
-          <Text style={styles.stat}>{data.parentLinks.length} grownup links</Text>
+          <Text style={styles.stat}>{data.myKids.length} My Kids</Text>
+          <Text style={styles.stat}>{data.otherKids.length} Other Kids</Text>
+          <Text style={styles.stat}>{data.grownupLinks.length} Grownup Links</Text>
         </View>
       </SectionCard>
 
-      <SectionCard title="Tag Management" subtitle="Create reusable context tags and prune unused ones.">
+      <SectionCard
+        title="Context Management"
+        subtitle="Create reusable Contexts and remove only those no relationship uses."
+      >
         <TextInput
-          value={tagName}
-          onChangeText={setTagName}
-          onSubmitEditing={handleAddTag}
-          placeholder="New tag name"
+          value={contextName}
+          onChangeText={setContextName}
+          onSubmitEditing={handleAddContext}
+          placeholder="New Context name"
           placeholderTextColor={colors.slate}
           style={styles.input}
         />
-        <KidLinksButton label="Add Tag" onPress={handleAddTag} />
+        <KidLinksButton label="Add Context" onPress={handleAddContext} />
       </SectionCard>
 
-      <SectionCard title="Tags">
-        <CompactListHeader label="Tag" metric="Friends" />
-        {tagUsage.map(({ tag, friendCount }, index) => {
-          const palette = getFamilyPalette(tag.id, index);
+      <SectionCard title="Contexts">
+        <CompactListHeader label="Context" metric="Links" />
+        {contextUsage.map(({ context, relationshipCount }, index) => {
+          const palette = getFamilyPalette(context.id, index);
           return (
-            <View key={tag.id} style={styles.tagRow}>
-              <View style={styles.tagMetric}>
+            <View key={context.id} style={styles.contextRow}>
+              <View style={styles.contextMetric}>
                 <MetricCompactRow
-                  title={tag.name}
-                  subtitle={getTagSubtitle(tag, tag.childId ? getChild(tag.childId)?.name : undefined)}
-                  metric={friendCount}
-                  icon="pricetag"
+                  title={context.name}
+                  subtitle={getContextSubtitle(
+                    context,
+                    context.scopedMyKidId
+                      ? getMyKid(context.scopedMyKidId)?.name
+                      : undefined
+                  )}
+                  metric={relationshipCount}
+                  icon="layers"
                   accentColor={palette.accent}
                   backgroundColor={palette.soft}
-                  onPress={() => router.push({ pathname: "/tags/edit" as never, params: { tagId: tag.id } })}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/contexts/edit" as never,
+                      params: { contextId: context.id }
+                    })
+                  }
                 />
               </View>
               <Pressable
-                accessibilityLabel={`Delete ${tag.name}`}
-                disabled={friendCount > 0}
-                onPress={() => deleteTag(tag.id)}
-                style={[styles.deleteButton, friendCount > 0 && styles.deleteButtonDisabled]}
+                accessibilityLabel={`Delete ${context.name}`}
+                disabled={relationshipCount > 0}
+                onPress={() => deleteContext(context.id)}
+                style={[
+                  styles.deleteButton,
+                  relationshipCount > 0 && styles.deleteButtonDisabled
+                ]}
               >
-                <Ionicons name="trash" size={18} color={friendCount > 0 ? colors.slate : colors.danger} />
+                <Ionicons
+                  name="trash"
+                  size={18}
+                  color={relationshipCount > 0 ? colors.slate : colors.danger}
+                />
               </Pressable>
             </View>
           );
@@ -201,15 +237,29 @@ export default function SettingsScreen() {
         <View style={styles.actions}>
           {dataSource === "personal" ? (
             <>
-              <KidLinksButton label="Export Personal Data" kind="secondary" onPress={exportPersonalData} />
-              <KidLinksButton label="Import Personal Data" kind="secondary" onPress={importPersonalBackup} />
+              <KidLinksButton
+                label="Export Personal Data"
+                kind="secondary"
+                onPress={exportPersonalData}
+              />
+              <KidLinksButton
+                label="Import Personal Data"
+                kind="secondary"
+                onPress={importPersonalBackup}
+              />
               {backupMessage ? <Text style={styles.backupMessage}>{backupMessage}</Text> : null}
             </>
           ) : null}
-          {dataSource === "mock" ? (
-            <KidLinksButton label="Refresh Sample Contacts" kind="secondary" onPress={refreshContacts} />
-          ) : null}
-          <KidLinksButton label={dataSource === "mock" ? "Reset Sample Data" : "Clear Personal Data"} kind="secondary" onPress={resetData} />
+          <KidLinksButton
+            label="Refresh Contact References"
+            kind="secondary"
+            onPress={refreshExternalContactReferences}
+          />
+          <KidLinksButton
+            label={dataSource === "mock" ? "Reset Sample Data" : "Clear Personal Data"}
+            kind="secondary"
+            onPress={resetData}
+          />
         </View>
       </SectionCard>
     </Screen>
@@ -217,42 +267,19 @@ export default function SettingsScreen() {
 }
 
 const DATA_SOURCE_OPTIONS: { value: DataSource; label: string; description: string }[] = [
-  {
-    value: "mock",
-    label: "Sample",
-    description: "Generated demo records"
-  },
-  {
-    value: "personal",
-    label: "Personal",
-    description: "Only on this device"
-  }
+  { value: "mock", label: "Sample", description: "Generated demo records" },
+  { value: "personal", label: "Personal", description: "Only on this device" }
 ];
 
-const getTagSubtitle = (
-  tag: { childId?: string; schoolYear?: string },
-  childName?: string
-) => [childName, tag.schoolYear].filter(Boolean).join(" - ");
+const getContextSubtitle = (
+  context: { scopedMyKidId?: string; periodLabel?: string },
+  myKidName?: string
+) => [myKidName, context.periodLabel].filter(Boolean).join(" - ");
 
 const formatBackupDate = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
-const getBackupData = (value: unknown): AppData | undefined => {
-  if (isAppData(value)) return value;
-  if (isRecord(value) && isAppData(value.data)) return value.data;
-  return undefined;
-};
-
-const isAppData = (value: unknown): value is AppData =>
-  isRecord(value) &&
-  Array.isArray(value.children) &&
-  Array.isArray(value.friends) &&
-  Array.isArray(value.parentLinks) &&
-  Array.isArray(value.contacts) &&
-  Array.isArray(value.tags);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate()
+  ).padStart(2, "0")}`;
 
 const styles = StyleSheet.create({
   sourceToggle: {
@@ -264,7 +291,7 @@ const styles = StyleSheet.create({
     minHeight: 88,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     justifyContent: "center",
@@ -309,17 +336,17 @@ const styles = StyleSheet.create({
     backgroundColor: "white",
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 16,
+    borderRadius: 8,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     color: colors.ink
   },
-  tagRow: {
+  contextRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm
   },
-  tagMetric: {
+  contextMetric: {
     flex: 1
   },
   deleteButton: {

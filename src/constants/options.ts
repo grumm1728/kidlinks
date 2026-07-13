@@ -1,11 +1,7 @@
-import type { ParentRole } from "@/types/models";
+import type { KidRelationshipLevel } from "@/types/models";
 
-export const PARENT_ROLES: ParentRole[] = [
-  "mom",
-  "dad",
-  "guardian",
-  "stepparent",
-  "grandparent",
-  "nanny",
-  "other"
+export const KID_RELATIONSHIP_LEVELS: KidRelationshipLevel[] = [
+  "acquaintance",
+  "friend",
+  "bestie"
 ];

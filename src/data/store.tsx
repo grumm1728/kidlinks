@@ -4,15 +4,22 @@ import { createContext, useEffect, useMemo, useState } from "react";
 import { blankData, createId, LocalRelationshipRepository } from "@/data/repository";
 import type { DataSource } from "@/data/repository";
 import { contactsAdapter } from "@/services/contacts";
-import type { ChildFormValues, FriendFormValues, ParentFormValues } from "@/types/forms";
+import type {
+  GrownupLinkFormValues,
+  MyKidFormValues,
+  OtherKidFormValues
+} from "@/types/forms";
 import type {
   AppData,
-  Child,
-  ChildNetworkSummary,
-  ContactRef,
-  Friend,
-  ParentLink,
-  Tag
+  Context,
+  ExternalContactReference,
+  Grownup,
+  GrownupLink,
+  KidRelationship,
+  KidRelationshipLevel,
+  MyKid,
+  MyKidNetworkSummary,
+  OtherKid
 } from "@/types/models";
 
 interface AppStoreValue {
@@ -21,25 +28,37 @@ interface AppStoreValue {
   isReady: boolean;
   setDataSource: (dataSource: DataSource) => Promise<void>;
   importPersonalData: (nextData: AppData) => Promise<void>;
-  refreshContacts: () => Promise<void>;
+  refreshExternalContactReferences: () => Promise<void>;
   resetData: () => Promise<void>;
-  addChild: (values: ChildFormValues) => Promise<Child>;
-  addFriend: (values: FriendFormValues) => Promise<Friend>;
-  addParentLink: (values: ParentFormValues) => Promise<ParentLink>;
-  addTag: (name: string) => Promise<Tag>;
-  updateChild: (childId: string, values: ChildFormValues) => Promise<Child | undefined>;
-  updateFriend: (friendId: string, values: FriendFormValues) => Promise<Friend | undefined>;
-  updateParentLink: (parentLinkId: string, values: ParentFormValues) => Promise<ParentLink | undefined>;
-  updateTag: (tagId: string, name: string) => Promise<Tag | undefined>;
-  deleteTag: (tagId: string) => Promise<void>;
-  getChild: (childId: string) => Child | undefined;
-  getFriend: (friendId: string) => Friend | undefined;
-  getParentLink: (parentLinkId: string) => ParentLink | undefined;
-  getContact: (contactId?: string) => ContactRef | undefined;
-  getTag: (tagId: string) => Tag | undefined;
-  getTagsForFriend: (friend: Friend, childId?: string) => Tag[];
-  getParentsForFriend: (friendId: string) => ParentLink[];
-  getNetworkSummary: () => ChildNetworkSummary[];
+  addMyKid: (values: MyKidFormValues) => Promise<MyKid>;
+  addOtherKid: (values: OtherKidFormValues) => Promise<OtherKid>;
+  addGrownupLink: (values: GrownupLinkFormValues) => Promise<GrownupLink>;
+  addContext: (name: string) => Promise<Context>;
+  updateMyKid: (myKidId: string, values: MyKidFormValues) => Promise<MyKid | undefined>;
+  updateOtherKid: (otherKidId: string, values: OtherKidFormValues) => Promise<OtherKid | undefined>;
+  updateGrownupLink: (
+    grownupLinkId: string,
+    values: GrownupLinkFormValues
+  ) => Promise<GrownupLink | undefined>;
+  updateKidRelationshipLevel: (
+    relationshipId: string,
+    level: KidRelationshipLevel
+  ) => Promise<KidRelationship | undefined>;
+  updateContext: (contextId: string, name: string) => Promise<Context | undefined>;
+  deleteContext: (contextId: string) => Promise<void>;
+  linkExternalContact: (grownupId: string, externalIdentifier: string) => Promise<void>;
+  getMyKid: (myKidId: string) => MyKid | undefined;
+  getOtherKid: (otherKidId: string) => OtherKid | undefined;
+  getKidRelationship: (myKidId: string, otherKidId: string) => KidRelationship | undefined;
+  getRelationshipsForMyKid: (myKidId: string) => KidRelationship[];
+  getRelationshipsForOtherKid: (otherKidId: string) => KidRelationship[];
+  getGrownup: (grownupId: string) => Grownup | undefined;
+  getGrownupLink: (grownupLinkId: string) => GrownupLink | undefined;
+  getExternalContactReference: (referenceId?: string) => ExternalContactReference | undefined;
+  getContext: (contextId: string) => Context | undefined;
+  getContextsForRelationship: (relationship: KidRelationship) => Context[];
+  getGrownupLinksForOtherKid: (otherKidId: string) => GrownupLink[];
+  getNetworkSummary: () => MyKidNetworkSummary[];
 }
 
 const repository = new LocalRelationshipRepository();
@@ -82,256 +101,280 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
     setIsReady(true);
   };
 
-  const addChild = async (values: ChildFormValues) => {
-    const child: Child = {
-      id: createId("child"),
+  const addMyKid = async (values: MyKidFormValues) => {
+    const myKid: MyKid = {
+      id: createId("my-kid"),
       name: values.name.trim(),
       nickname: values.nickname.trim() || undefined,
       school: values.school.trim() || undefined
     };
-    await persist({ ...data, children: [...data.children, child] });
-    return child;
+    await persist({ ...data, myKids: [...data.myKids, myKid] });
+    return myKid;
   };
 
-  const addFriend = async (values: FriendFormValues) => {
-    const nextTags = [...data.tags];
-    const selectedTagIds = [...values.selectedExistingTagIds];
-    if (values.newTagName.trim()) {
-      const normalizedNewTagName = values.newTagName.trim().toLowerCase();
-      const existingTag = nextTags.find((tag) => tag.name.trim().toLowerCase() === normalizedNewTagName && !tag.childId && !tag.schoolYear);
-      if (existingTag) {
-        selectedTagIds.push(existingTag.id);
-      } else {
-        const tag: Tag = {
-          id: createId("tag"),
-          name: values.newTagName.trim()
-        };
-        nextTags.push(tag);
-        selectedTagIds.push(tag.id);
-      }
-    }
-
-    const friend: Friend = {
-      id: createId("friend"),
+  const addOtherKid = async (values: OtherKidFormValues) => {
+    const { contexts, selectedContextIds } = ensureNewContext(
+      data.contexts,
+      values.selectedContextIds,
+      values.newContextName
+    );
+    const otherKid: OtherKid = {
+      id: createId("other-kid"),
       name: values.name.trim(),
-      childIds: values.childIds,
-      notes: values.notes.trim() || undefined,
-      tagIds: Array.from(new Set(selectedTagIds))
+      notes: values.notes.trim() || undefined
+    };
+    const kidRelationships = values.myKidIds.map((myKidId) => ({
+      id: createId("relationship"),
+      myKidId,
+      otherKidId: otherKid.id,
+      contextIds: getContextIdsForMyKid(contexts, selectedContextIds, myKidId),
+      level: values.relationshipLevel || ("acquaintance" as const)
+    }));
+
+    await persist({
+      ...data,
+      contexts,
+      otherKids: [...data.otherKids, otherKid],
+      kidRelationships: [...data.kidRelationships, ...kidRelationships]
+    });
+    return otherKid;
+  };
+
+  const addGrownupLink = async (values: GrownupLinkFormValues) => {
+    const referenceResult = ensureExternalContactReference(
+      data.externalContactReferences,
+      values.externalContactIdentifier
+    );
+    const grownup: Grownup = {
+      id: createId("grownup"),
+      name: values.name.trim() || undefined,
+      externalContactReferenceId: referenceResult.referenceId
+    };
+    const grownupLink: GrownupLink = {
+      id: createId("grownup-link"),
+      otherKidId: values.otherKidId,
+      grownupId: grownup.id,
+      status: referenceResult.referenceId ? "linked" : values.status,
+      notes: values.notes.trim() || undefined
     };
 
     await persist({
       ...data,
-      tags: nextTags,
-      friends: [...data.friends, friend]
+      grownups: [...data.grownups, grownup],
+      grownupLinks: [...data.grownupLinks, grownupLink],
+      externalContactReferences: referenceResult.references
     });
-    return friend;
+    return grownupLink;
   };
 
-  const addParentLink = async (values: ParentFormValues) => {
-    let nextContacts = [...data.contacts];
-    let contactRefId = values.contactRefId || undefined;
-
-    if (values.mode === "linked" && !contactRefId && values.displayName.trim()) {
-      const contact: ContactRef = {
-        id: createId("contact"),
-        source: dataSource === "personal" ? "manual" : "mock",
-        fullName: values.displayName.trim(),
-        phoneNumbers: values.phone.trim() ? [values.phone.trim()] : [],
-        emails: values.email.trim() ? [values.email.trim()] : [],
-        lastSyncedAt: new Date().toISOString()
-      };
-      nextContacts = [...nextContacts, contact];
-      contactRefId = contact.id;
-    }
-
-    const parentLink: ParentLink = {
-      id: createId("parent"),
-      friendId: values.friendId,
-      role: values.role,
-      contactRefId,
-      displayName: values.displayName.trim() || getContactLabel(contactRefId, nextContacts),
-      phone: values.phone.trim() || undefined,
-      email: values.email.trim() || undefined,
-      notes: values.notes.trim() || undefined,
-      householdGroupId: values.householdGroupId.trim() || undefined,
-      status: values.mode === "linked" ? "linked" : "placeholder"
-    };
-
-    await persist({
-      ...data,
-      contacts: nextContacts,
-      parentLinks: [...data.parentLinks, parentLink]
-    });
-    return parentLink;
-  };
-
-  const addTag = async (name: string) => {
+  const addContext = async (name: string) => {
     const normalizedName = name.trim().toLowerCase();
-    const existing = data.tags.find((tag) => tag.name.trim().toLowerCase() === normalizedName && !tag.childId && !tag.schoolYear);
+    const existing = data.contexts.find(
+      (context) =>
+        context.name.trim().toLowerCase() === normalizedName &&
+        !context.scopedMyKidId &&
+        !context.periodLabel
+    );
     if (existing) return existing;
 
-    const tag: Tag = {
-      id: createId("tag"),
-      name: name.trim()
-    };
-    await persist({ ...data, tags: [...data.tags, tag] });
-    return tag;
+    const context: Context = { id: createId("context"), name: name.trim() };
+    await persist({ ...data, contexts: [...data.contexts, context] });
+    return context;
   };
 
-  const updateChild = async (childId: string, values: ChildFormValues) => {
-    let updatedChild: Child | undefined;
-    const children = data.children.map((child) => {
-      if (child.id !== childId) return child;
-      updatedChild = {
-        ...child,
+  const updateMyKid = async (myKidId: string, values: MyKidFormValues) => {
+    let updatedMyKid: MyKid | undefined;
+    const myKids = data.myKids.map((myKid) => {
+      if (myKid.id !== myKidId) return myKid;
+      updatedMyKid = {
+        ...myKid,
         name: values.name.trim(),
         nickname: values.nickname.trim() || undefined,
         school: values.school.trim() || undefined
       };
-      return updatedChild;
+      return updatedMyKid;
     });
-    if (!updatedChild || !updatedChild.name) return undefined;
-    await persist({ ...data, children });
-    return updatedChild;
+    if (!updatedMyKid?.name) return undefined;
+    await persist({ ...data, myKids });
+    return updatedMyKid;
   };
 
-  const updateFriend = async (friendId: string, values: FriendFormValues) => {
-    if (!values.name.trim() || values.childIds.length === 0) return undefined;
-    const nextTags = [...data.tags];
-    const normalizedNewTagName = values.newTagName.trim().toLowerCase();
-    let newTagId: string | undefined;
-    if (normalizedNewTagName) {
-      const existingTag = nextTags.find((tag) => tag.name.trim().toLowerCase() === normalizedNewTagName && !tag.childId && !tag.schoolYear);
-      if (existingTag) {
-        newTagId = existingTag.id;
-      } else {
-        const tag: Tag = {
-          id: createId("tag"),
-          name: values.newTagName.trim()
-        };
-        nextTags.push(tag);
-        newTagId = tag.id;
-      }
-    }
-
-    let updatedFriend: Friend | undefined;
-    const nextTagIds = Array.from(new Set([...values.selectedExistingTagIds, ...(newTagId ? [newTagId] : [])]));
-    const friends = data.friends.map((friend) => {
-      if (friend.id !== friendId) return friend;
-      updatedFriend = {
-        ...friend,
-        name: values.name.trim(),
-        childIds: values.childIds,
-        notes: values.notes.trim() || undefined,
-        tagIds: nextTagIds
-      };
-      return updatedFriend;
-    });
-    if (!updatedFriend) return undefined;
-    await persist({ ...data, tags: nextTags, friends });
-    return updatedFriend;
-  };
-
-  const updateParentLink = async (parentLinkId: string, values: ParentFormValues) => {
-    let nextContacts = [...data.contacts];
-    let contactRefId = values.contactRefId || undefined;
-
-    if (values.mode === "linked" && !contactRefId && values.displayName.trim()) {
-      const contact: ContactRef = {
-        id: createId("contact"),
-        source: dataSource === "personal" ? "manual" : "mock",
-        fullName: values.displayName.trim(),
-        phoneNumbers: values.phone.trim() ? [values.phone.trim()] : [],
-        emails: values.email.trim() ? [values.email.trim()] : [],
-        lastSyncedAt: new Date().toISOString()
-      };
-      nextContacts = [...nextContacts, contact];
-      contactRefId = contact.id;
-    }
-
-    let updatedParentLink: ParentLink | undefined;
-    const parentLinks = data.parentLinks.map((parentLink) => {
-      if (parentLink.id !== parentLinkId) return parentLink;
-      updatedParentLink = {
-        ...parentLink,
-        friendId: values.friendId,
-        role: values.role,
-        contactRefId,
-        displayName: values.displayName.trim() || getContactLabel(contactRefId, nextContacts),
-        phone: values.phone.trim() || undefined,
-        email: values.email.trim() || undefined,
-        notes: values.notes.trim() || undefined,
-        householdGroupId: values.householdGroupId.trim() || undefined,
-        status: values.mode === "linked" ? "linked" : "placeholder"
-      };
-      return updatedParentLink;
-    });
-    if (!updatedParentLink) return undefined;
-    await persist({ ...data, contacts: nextContacts, parentLinks });
-    return updatedParentLink;
-  };
-
-  const updateTag = async (tagId: string, name: string) => {
-    const normalizedName = name.trim().toLowerCase();
-    if (!normalizedName) return undefined;
-    const currentTag = data.tags.find((tag) => tag.id === tagId);
-    if (!currentTag) return undefined;
-    const duplicate = data.tags.find(
-      (tag) =>
-        tag.id !== tagId &&
-        tag.name.trim().toLowerCase() === normalizedName &&
-        (tag.childId || "") === (currentTag.childId || "") &&
-        (tag.schoolYear || "") === (currentTag.schoolYear || "")
+  const updateOtherKid = async (otherKidId: string, values: OtherKidFormValues) => {
+    if (!values.name.trim() || values.myKidIds.length === 0) return undefined;
+    const { contexts, selectedContextIds } = ensureNewContext(
+      data.contexts,
+      values.selectedContextIds,
+      values.newContextName
     );
-    if (duplicate) return undefined;
-
-    let updatedTag: Tag | undefined;
-    const tags = data.tags.map((tag) => {
-      if (tag.id !== tagId) return tag;
-      updatedTag = {
-        ...tag,
-        name: name.trim()
+    let updatedOtherKid: OtherKid | undefined;
+    const otherKids = data.otherKids.map((otherKid) => {
+      if (otherKid.id !== otherKidId) return otherKid;
+      updatedOtherKid = {
+        ...otherKid,
+        name: values.name.trim(),
+        notes: values.notes.trim() || undefined
       };
-      return updatedTag;
+      return updatedOtherKid;
     });
-    if (!updatedTag) return undefined;
-    await persist({ ...data, tags });
-    return updatedTag;
-  };
+    if (!updatedOtherKid) return undefined;
 
-  const deleteTag = async (tagId: string) => {
-    const isInUse = data.friends.some((friend) => friend.tagIds.includes(tagId));
-    if (isInUse) {
-      return;
-    }
-    await persist({ ...data, tags: data.tags.filter((tag) => tag.id !== tagId) });
-  };
-
-  const refreshContacts = async () => {
-    if (dataSource === "personal") {
-      return;
-    }
-    const refreshedContacts = await contactsAdapter.refreshContacts();
-    const nextLinks = data.parentLinks.map((link) => {
-      if (!link.contactRefId) return link;
-      const match = refreshedContacts.find((contact) => contact.id === link.contactRefId);
-      if (!match) {
-        return { ...link, status: "missing_contact" as const };
-      }
+    const unrelatedRelationships = data.kidRelationships.filter(
+      (relationship) => relationship.otherKidId !== otherKidId
+    );
+    const currentRelationships = data.kidRelationships.filter(
+      (relationship) => relationship.otherKidId === otherKidId
+    );
+    const nextRelationships = values.myKidIds.map((myKidId) => {
+      const current = currentRelationships.find(
+        (relationship) => relationship.myKidId === myKidId
+      );
       return {
-        ...link,
-        displayName: match.fullName,
-        phone: link.phone || match.phoneNumbers[0],
-        email: link.email || match.emails[0],
-        status: "linked" as const
+        id: current?.id || createId("relationship"),
+        myKidId,
+        otherKidId,
+        contextIds: getContextIdsForMyKid(contexts, selectedContextIds, myKidId),
+        level: values.relationshipLevel || current?.level || ("acquaintance" as const),
+        notes: current?.notes
       };
     });
 
     await persist({
       ...data,
-      contacts: refreshedContacts,
-      parentLinks: nextLinks
+      contexts,
+      otherKids,
+      kidRelationships: [...unrelatedRelationships, ...nextRelationships]
     });
+    return updatedOtherKid;
+  };
+
+  const updateGrownupLink = async (
+    grownupLinkId: string,
+    values: GrownupLinkFormValues
+  ) => {
+    const currentLink = data.grownupLinks.find((link) => link.id === grownupLinkId);
+    if (!currentLink) return undefined;
+    const referenceResult = ensureExternalContactReference(
+      data.externalContactReferences,
+      values.externalContactIdentifier
+    );
+
+    const grownups = data.grownups.map((grownup) =>
+      grownup.id === currentLink.grownupId
+        ? {
+            ...grownup,
+            name: values.name.trim() || undefined,
+            externalContactReferenceId:
+              values.status === "placeholder" && !values.externalContactIdentifier.trim()
+                ? undefined
+                : referenceResult.referenceId || grownup.externalContactReferenceId
+          }
+        : grownup
+    );
+
+    let updatedGrownupLink: GrownupLink | undefined;
+    const grownupLinks = data.grownupLinks.map((link) => {
+      if (link.id !== grownupLinkId) return link;
+      updatedGrownupLink = {
+        ...link,
+        otherKidId: values.otherKidId,
+        status: referenceResult.referenceId ? "linked" : values.status,
+        notes: values.notes.trim() || undefined
+      };
+      return updatedGrownupLink;
+    });
+    if (!updatedGrownupLink) return undefined;
+
+    await persist({
+      ...data,
+      grownups,
+      grownupLinks,
+      externalContactReferences: referenceResult.references
+    });
+    return updatedGrownupLink;
+  };
+
+  const updateKidRelationshipLevel = async (
+    relationshipId: string,
+    level: KidRelationshipLevel
+  ) => {
+    let updatedRelationship: KidRelationship | undefined;
+    const kidRelationships = data.kidRelationships.map((relationship) => {
+      if (relationship.id !== relationshipId) return relationship;
+      updatedRelationship = { ...relationship, level };
+      return updatedRelationship;
+    });
+    if (!updatedRelationship) return undefined;
+    await persist({ ...data, kidRelationships });
+    return updatedRelationship;
+  };
+
+  const updateContext = async (contextId: string, name: string) => {
+    const normalizedName = name.trim().toLowerCase();
+    if (!normalizedName) return undefined;
+    const currentContext = data.contexts.find((context) => context.id === contextId);
+    if (!currentContext) return undefined;
+    const duplicate = data.contexts.find(
+      (context) =>
+        context.id !== contextId &&
+        context.name.trim().toLowerCase() === normalizedName &&
+        (context.scopedMyKidId || "") === (currentContext.scopedMyKidId || "") &&
+        (context.periodLabel || "") === (currentContext.periodLabel || "")
+    );
+    if (duplicate) return undefined;
+
+    let updatedContext: Context | undefined;
+    const contexts = data.contexts.map((context) => {
+      if (context.id !== contextId) return context;
+      updatedContext = { ...context, name: name.trim() };
+      return updatedContext;
+    });
+    if (!updatedContext) return undefined;
+    await persist({ ...data, contexts });
+    return updatedContext;
+  };
+
+  const deleteContext = async (contextId: string) => {
+    const isInUse = data.kidRelationships.some((relationship) =>
+      relationship.contextIds.includes(contextId)
+    );
+    if (isInUse) return;
+    await persist({ ...data, contexts: data.contexts.filter((context) => context.id !== contextId) });
+  };
+
+  const linkExternalContact = async (grownupId: string, externalIdentifier: string) => {
+    const result = ensureExternalContactReference(
+      data.externalContactReferences,
+      externalIdentifier
+    );
+    if (!result.referenceId) return;
+
+    await persist({
+      ...data,
+      externalContactReferences: result.references,
+      grownups: data.grownups.map((grownup) =>
+        grownup.id === grownupId
+          ? { ...grownup, externalContactReferenceId: result.referenceId }
+          : grownup
+      ),
+      grownupLinks: data.grownupLinks.map((link) =>
+        link.grownupId === grownupId ? { ...link, status: "linked" as const } : link
+      )
+    });
+  };
+
+  const refreshExternalContactReferences = async () => {
+    const lastCheckedAt = new Date().toISOString();
+    const externalContactReferences = await Promise.all(
+      data.externalContactReferences.map(async (reference) => {
+        const contact = await contactsAdapter.getContactById(reference.externalIdentifier);
+        return {
+          ...reference,
+          health: contact ? ("available" as const) : ("missing" as const),
+          lastCheckedAt
+        };
+      })
+    );
+    await persist({ ...data, externalContactReferences });
   };
 
   const resetData = async () => {
@@ -346,35 +389,59 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
       isReady,
       setDataSource,
       importPersonalData,
-      refreshContacts,
+      refreshExternalContactReferences,
       resetData,
-      addChild,
-      addFriend,
-      addParentLink,
-      addTag,
-      updateChild,
-      updateFriend,
-      updateParentLink,
-      updateTag,
-      deleteTag,
-      getChild: (childId) => data.children.find((child) => child.id === childId),
-      getFriend: (friendId) => data.friends.find((friend) => friend.id === friendId),
-      getParentLink: (parentLinkId) =>
-        data.parentLinks.find((parentLink) => parentLink.id === parentLinkId),
-      getContact: (contactId) => data.contacts.find((contact) => contact.id === contactId),
-      getTag: (tagId) => data.tags.find((tag) => tag.id === tagId),
-      getTagsForFriend: (friend, childId) =>
-        data.tags.filter((tag) => friend.tagIds.includes(tag.id) && (!childId || !tag.childId || tag.childId === childId)),
-      getParentsForFriend: (friendId) =>
-        data.parentLinks.filter((parentLink) => parentLink.friendId === friendId),
+      addMyKid,
+      addOtherKid,
+      addGrownupLink,
+      addContext,
+      updateMyKid,
+      updateOtherKid,
+      updateGrownupLink,
+      updateKidRelationshipLevel,
+      updateContext,
+      deleteContext,
+      linkExternalContact,
+      getMyKid: (myKidId) => data.myKids.find((myKid) => myKid.id === myKidId),
+      getOtherKid: (otherKidId) =>
+        data.otherKids.find((otherKid) => otherKid.id === otherKidId),
+      getKidRelationship: (myKidId, otherKidId) =>
+        data.kidRelationships.find(
+          (relationship) =>
+            relationship.myKidId === myKidId && relationship.otherKidId === otherKidId
+        ),
+      getRelationshipsForMyKid: (myKidId) =>
+        data.kidRelationships.filter((relationship) => relationship.myKidId === myKidId),
+      getRelationshipsForOtherKid: (otherKidId) =>
+        data.kidRelationships.filter(
+          (relationship) => relationship.otherKidId === otherKidId
+        ),
+      getGrownup: (grownupId) =>
+        data.grownups.find((grownup) => grownup.id === grownupId),
+      getGrownupLink: (grownupLinkId) =>
+        data.grownupLinks.find((grownupLink) => grownupLink.id === grownupLinkId),
+      getExternalContactReference: (referenceId) =>
+        data.externalContactReferences.find((reference) => reference.id === referenceId),
+      getContext: (contextId) =>
+        data.contexts.find((context) => context.id === contextId),
+      getContextsForRelationship: (relationship) =>
+        data.contexts.filter((context) => relationship.contextIds.includes(context.id)),
+      getGrownupLinksForOtherKid: (otherKidId) =>
+        data.grownupLinks.filter((grownupLink) => grownupLink.otherKidId === otherKidId),
       getNetworkSummary: () =>
-        data.children.map((child) => {
-          const friends = data.friends.filter((friend) => friend.childIds.includes(child.id));
-          const parentCount = friends.reduce((count, friend) => {
-            return count + data.parentLinks.filter((link) => link.friendId === friend.id).length;
-          }, 0);
-          const tagCount = new Set(friends.flatMap((friend) => friend.tagIds)).size;
-          return { child, friends, parentCount, tagCount };
+        data.myKids.map((myKid) => {
+          const relationships = data.kidRelationships.filter(
+            (relationship) => relationship.myKidId === myKid.id
+          );
+          const otherKidIds = new Set(relationships.map((relationship) => relationship.otherKidId));
+          const otherKids = data.otherKids.filter((otherKid) => otherKidIds.has(otherKid.id));
+          const grownupLinkCount = data.grownupLinks.filter((link) =>
+            otherKidIds.has(link.otherKidId)
+          ).length;
+          const contextCount = new Set(
+            relationships.flatMap((relationship) => relationship.contextIds)
+          ).size;
+          return { myKid, otherKids, grownupLinkCount, contextCount };
         })
     }),
     [data, dataSource, isReady]
@@ -383,5 +450,71 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
   return <AppStoreContext.Provider value={value}>{children}</AppStoreContext.Provider>;
 };
 
-const getContactLabel = (contactRefId: string | undefined, contacts: ContactRef[]) =>
-  contacts.find((contact) => contact.id === contactRefId)?.fullName;
+const ensureNewContext = (
+  currentContexts: Context[],
+  currentContextIds: string[],
+  newContextName: string
+) => {
+  const contexts = [...currentContexts];
+  const selectedContextIds = [...currentContextIds];
+  const normalizedName = newContextName.trim().toLowerCase();
+  if (!normalizedName) return { contexts, selectedContextIds };
+
+  const existing = contexts.find(
+    (context) =>
+      context.name.trim().toLowerCase() === normalizedName &&
+      !context.scopedMyKidId &&
+      !context.periodLabel
+  );
+  const context = existing || { id: createId("context"), name: newContextName.trim() };
+  if (!existing) contexts.push(context);
+  selectedContextIds.push(context.id);
+  return { contexts, selectedContextIds: Array.from(new Set(selectedContextIds)) };
+};
+
+const getContextIdsForMyKid = (
+  contexts: Context[],
+  selectedContextIds: string[],
+  myKidId: string
+) =>
+  Array.from(
+    new Set(
+      selectedContextIds.filter((contextId) => {
+        const context = contexts.find((item) => item.id === contextId);
+        return context && (!context.scopedMyKidId || context.scopedMyKidId === myKidId);
+      })
+    )
+  );
+
+const ensureExternalContactReference = (
+  currentReferences: ExternalContactReference[],
+  externalIdentifier: string
+) => {
+  const normalizedIdentifier = externalIdentifier.trim();
+  if (!normalizedIdentifier) {
+    return { references: currentReferences, referenceId: undefined };
+  }
+
+  const existing = currentReferences.find(
+    (reference) => reference.externalIdentifier === normalizedIdentifier
+  );
+  if (existing) {
+    return {
+      references: currentReferences.map((reference) =>
+        reference.id === existing.id
+          ? { ...reference, health: "available" as const, lastCheckedAt: new Date().toISOString() }
+          : reference
+      ),
+      referenceId: existing.id
+    };
+  }
+
+  const reference: ExternalContactReference = {
+    id: createId("external-contact-reference"),
+    source: "mock",
+    externalIdentifier: normalizedIdentifier,
+    health: "available",
+    lastCheckedAt: new Date().toISOString()
+  };
+  return { references: [...currentReferences, reference], referenceId: reference.id };
+};

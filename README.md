@@ -1,23 +1,24 @@
 # KidLinks
 
-KidLinks is a browser-testable Expo React Native MVP for organizing who your kids' friends' parents are.
+KidLinks is a phone-local Expo React Native tool for remembering the relationship network around the user's kids and finding the right grownup in the phone's Contacts app.
 
 ## What This Build Includes
 
-- Expo Router app that runs on web first and keeps a path to iPhone later
-- Local-first persisted data using an app-owned repository
-- First-class records for kids, friends, parent links, contacts, and tags
-- Mock contacts adapter with a seam for later Apple Contacts integration
-- Add child, add friend, add parent flows
-- Browse, search, and graph views
-- Placeholder parent records for unknown parent details
+- A graph-first view centered on one My Kid at a time
+- Other Kids positioned by reusable Contexts, with automatic multi-Context clusters
+- Kid Relationships with a user-controlled acquaintance, friend, or bestie level
+- Other Kid Detail with Grownup Links and contact lookup actions
+- Local-first persistence for My Kids, Other Kids, relationships, Contexts, notes, and External Contact References
+- A mock Contacts adapter that owns phone numbers, email addresses, and contact-card identity
+- A one-way compatibility migration for version 1 persisted data and backups
 
-## Browser-First Notes
+## Product Boundary
 
-- This MVP does **not** use Apple Contacts Notes.
-- The app stores its own relationship layer locally.
-- The current browser-safe implementation persists through a local repository backed by AsyncStorage.
-- Native Apple Contacts access is intentionally deferred behind the `ContactsAdapter` interface.
+- KidLinks is a personal tool on the user's phone, not a multi-user social network.
+- KidLinks stores references to phone contacts rather than duplicating the address book.
+- Grownups do not appear in the Relationship Graph.
+- The selected My Kid is the viewpoint and does not appear as a node in their graph.
+- Relationships between Other Kids are outside the product's scope.
 
 ## Run
 
@@ -41,7 +42,7 @@ Do not use `npm audit fix --force` for routine Expo audit warnings. It can move 
 
 ## Native-Later TODOs
 
-- Swap the mock contacts adapter for a native Apple Contacts implementation
-- Add a proper native "View in Contacts" handoff
-- Move persistence to Expo SQLite if you want a more relational local store
-- Add contact refresh and relink UX for deleted or merged native contacts
+- Swap the mock Contacts adapter for a native Apple Contacts implementation
+- Add native create, choose, and open-contact handoffs
+- Move persistence to Expo SQLite if the local graph needs a relational store
+- Detect merged contacts and refine stale-reference health

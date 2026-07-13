@@ -4,18 +4,26 @@ Use the browser phone preview at `http://localhost:8081/`.
 
 ## Core Workflows
 
-- Add, edit, and revisit a child.
-- Add, edit, retag, and revisit a friend.
-- Add and edit a placeholder grownup from a friend detail page.
-- Add and edit a linked mock-contact grownup.
-- Confirm Browse search reflects child, friend, tag, note, and school edits.
-- Confirm Needs Attention filters by child and tag.
-- Confirm the Graph tab reflects tag/friend edits after navigating away and back.
-- Confirm Settings can add a tag, edit a tag, and delete only unused tags.
-- Confirm Reset Seed Data restores the demo set.
+- Confirm the app opens on the Graph tab and All My Kids remains available as an overview.
+- Select one My Kid and confirm only Other Kids are plotted: the selected My Kid and all Grownups stay off the graph.
+- Tap an Other Kid node and confirm Other Kid Detail opens with the selected My Kid's Contexts and Kid Relationship Level.
+- Confirm changing Kid Relationship Level never changes when Contexts are added or removed.
+- Select Ivy and confirm the three K/1/aftercare Other Kids form an automatic `3+ contexts` cluster.
+- Add enough disjoint multi-Context data for two groups and confirm the graph renders two separate count-labeled clusters.
+- Add, edit, and revisit a My Kid.
+- Add and edit an Other Kid, linking one or more My Kids and reusable Contexts.
+- Add a placeholder Grownup from Other Kid Detail, then create a phone contact from the Grownup Link.
+- Link a Grownup to an existing Contacts entry and confirm open, phone, and email actions read from the Contacts adapter.
+- Refresh contact references and confirm a missing entry changes External Contact Reference health without changing Grownup Link Status.
+- Confirm Browse search reflects My Kid, Other Kid, Context, note, and school edits.
+- Confirm Needs Attention filters by My Kid and Context and uses External Contact Reference health.
+- Confirm Settings can add a Context, edit it, and delete only unused Contexts.
+- Import a version 1 backup and confirm it opens in the new domain shape.
+- Confirm exported version 2 data contains External Contact References but no copied phone numbers or email addresses.
+- Confirm Reset Sample Data restores the demo set.
 
 ## Preview Checks
 
 - Confirm the app is framed in the generic phone shell on web.
 - Confirm compact list text does not overflow in the phone viewport.
-- Confirm Graph pan/zoom stays bounded and the bottom selector remains visible.
+- Confirm Graph pan/zoom stays bounded, nodes remain tappable, and the bottom selector remains visible.
