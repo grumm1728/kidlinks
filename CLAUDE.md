@@ -1,75 +1,68 @@
-# KidLinks — CLAUDE.md
+# KidLinks
 
 ## What This App Is
 
-KidLinks is a **local-first parent tool** for viewing and organizing contact information for the parents of their children's friends. It is not a social network. There is no server, no accounts, no sharing. Parents use it to keep track of "who is Maya's mom and how do I reach her?" — the kind of quiet organizational knowledge that otherwise lives in scattered texts and mental notes.
+KidLinks is a local-first personal tool for organizing a family's relationship network on one phone. It is not a social network: there are no accounts, servers, sharing, or multi-user identity.
 
-Core concept: a **Child** has **Friends**; each Friend has one or more **ParentLinks** (a parent/guardian with contact info). Parents can tag friends, add notes, and visualize their network.
+The primary experience is a graph centered on one My Kid at a time. It shows Other Kids through the Contexts that explain their connection, then helps the user find, create, or open that kid's Grownup contact in the phone's Contacts app.
+
+## Domain Language
+
+- **My Kid**: a child in the user's family.
+- **Other Kid**: a child outside the user's family who can have one or more Kid Relationships.
+- **Kid Relationship**: connects one My Kid to one Other Kid. Its user-controlled level is `acquaintance`, `friend`, or `bestie`; it defaults to `acquaintance` and is never inferred.
+- **Context**: a reusable situation explaining a relationship, such as a school year, activity, neighborhood, or carpool.
+- **Grownup**: an independent person who may be linked to one or more Other Kids.
+- **Grownup Link**: connects an Other Kid to a Grownup. Status is only `placeholder` or `linked`.
+- **External Contact Reference**: a pointer to a contact owned by the phone's Contacts app. Phone numbers, email, and contact-card identity stay external.
+
+The older Child/Friend/ParentLink/Tag/ContactRef vocabulary is compatibility-only and belongs in `src/data/legacyMigration.ts`.
 
 ## Stack
 
-- **React Native + Expo SDK 53** (file-based routing via Expo Router v4)
-- **TypeScript** (strict mode, path alias `@/*` → `src/*`)
-- **AsyncStorage** — sole persistence layer; no SQLite, no server, no auth
-- **D3-Force + React Native SVG** — graph visualization tab
-- **Web-first dev** — `npm run web` opens the browser preview; native is preserved but secondary
+- React Native + Expo SDK 53, with Expo Router v4
+- TypeScript in strict mode, using `@/*` for `src/*`
+- AsyncStorage for local persistence, with mock and personal data sources
+- D3-Force + React Native SVG for the graph
+- Web-first development, while preserving native paths
 
 ## Key Commands
 
-```bash
-npm run web          # Start web dev server (primary dev target)
-npm run typecheck    # TypeScript check (runs in CI)
-npm run check:seed   # Validate seed data integrity
-npm run build:web    # Export static web build (deployed to GitHub Pages)
+```powershell
+npm.cmd run web -- --offline
+npm.cmd run typecheck
+npm.cmd run check:seed
+npm.cmd run build:web
 ```
-
-CI runs `typecheck` + `check:seed` + `build:web` on every push via `.github/workflows/pages.yml`.
 
 ## Architecture
 
 ### Data layer (`src/data/`)
 
-- **`store.tsx`** — React Context store; single source of truth; all CRUD lives here
-- **`repository.ts`** — `LocalRelationshipRepository` using AsyncStorage with two named data sources: `"mock"` (seed data) and `"personal"` (user's real data). Keys: `kidlinks-mock-data-v1`, `kidlinks-personal-data-v1`, `kidlinks-settings-v1`
-- **`seed.ts`** — Realistic demo data: 3 children (Ella, Max, Ivy), 50+ friends, full ParentLink/ContactRef records
+- `store.tsx`: React Context store and CRUD boundary.
+- `repository.ts`: AsyncStorage repository. Version 2 keys are current; version 1 keys are migrated on load.
+- `legacyMigration.ts`: the one-way compatibility path for persisted version 1 data and backups.
+- `seed.ts`: coherent graph-first demo data. Keep it valid with `check:seed`.
 
-### Domain models (`src/types/models.ts`)
+### Graph (`src/features/graph/`)
 
-```
-Child          { id, name, nickname, school }
-Friend         { id, name, notes, childIds[], tagIds[] }
-ParentLink     { id, friendId, role, contactRefId, displayName, phone, email, notes, householdGroupId, status }
-ContactRef     { id, source, externalIdentifier, fullName, phoneNumbers[], emails[], imageUri, lastSyncedAt }
-Tag            { id, name, childId?, schoolYear? }
-AppData        { children, friends, parentLinks, contactRefs, tags }
-```
+`buildRelationshipGraph` plots Other Kids only for a selected My Kid. The selected My Kid is the viewpoint, Grownups are never graphed, and Other Kid-to-Other Kid relationships are out of scope. Context Clusters are automatic, count-labeled groupings for multiple Other Kids sharing three or more Contexts.
 
-### Contacts adapter (`src/services/contacts/`)
+`All My Kids` is an overview for switching and noticing shared Other Kids, not a separate global graph model.
 
-A seam for future Apple Contacts integration. Today only `mockContactsAdapter` is used. Do not couple app logic directly to native contact APIs — go through this adapter layer.
+### Contacts (`src/services/contacts/`)
 
-### Routing (`app/`)
+Always use the contacts adapter. KidLinks stores only External Contact References; it may create, open, or resolve a contact through the adapter. Do not copy contact-card identity, phone numbers, or email into KidLinks-owned records.
 
-Expo Router file-based routes:
-- `(tabs)/` — Home, Browse, Graph, Settings tabs
-- `kids/`, `friends/`, `parents/`, `tags/` — add/edit forms
-- `[id].tsx` variants — detail pages
+### UI (`app/` and `src/components/`)
 
-### Components (`src/components/`)
+The graph is the primary route. Lists and forms exist to add, edit, and find graph data. Reuse the existing shared components and theme tokens before adding new UI primitives.
 
-Shared UI: `Screen`, `EntityRow`, `CompactRows`, `SectionCard`, `FormField`, `Chip`, `SearchInput`, `EmptyState`, `TagMarkers`, `KidLinksButton`, `LoadingView`.
+## Guardrails
 
-Use these before reaching for new primitives.
-
-### Theme (`src/theme/`)
-
-`colors.ts`, `spacing.ts`, `familyColors.ts` — use these tokens; don't hardcode colors or spacing values.
-
-## What to Keep in Mind
-
-- **Local-first**: all state is in AsyncStorage. There is no API to call, no auth token to manage.
-- **No test framework**: correctness is validated via TypeScript + `check:seed` + manual QA (`docs/manual-qa.md`). Don't add Jest without a conversation about it.
-- **No `npm audit fix --force`**: Expo SDK pins are intentional; forced upgrades break the build.
-- **Mock data is not just placeholder**: the seed data in `seed.ts` is the primary demo experience and must stay coherent (validated by `check:seed`).
-- **Native path is preserved**: avoid web-only APIs that would break iOS/Android builds.
-- **Deferred intentionally**: SQLite migration, real Apple Contacts sync, and Apple Contacts Notes access are known future work — don't add them unless the task specifically calls for it.
+- Keep KidLinks local-first and personal to the phone user.
+- Do not infer Kid Relationship Level from Context overlap or cluster membership.
+- Do not add manual cluster naming or detailed Grownup roles for the MVP.
+- Keep compatibility code isolated to migration paths.
+- There is no test framework. Verify with typecheck, seed checks, web export, and `docs/manual-qa.md`.
+- Do not force dependency upgrades; Expo SDK pins are intentional.
