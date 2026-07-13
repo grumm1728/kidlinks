@@ -81,7 +81,6 @@ const isLegacyAppData = (value: unknown): value is LegacyAppData =>
   Array.isArray(value.tags);
 
 const migrateLegacyAppData = (legacy: LegacyAppData): AppData => {
-  const legacyContacts = new Map(legacy.contacts.map((contact) => [contact.id, contact]));
   const missingContactIds = new Set(
     legacy.parentLinks
       .filter((link) => link.status === "missing_contact" && link.contactRefId)
@@ -134,10 +133,9 @@ const migrateLegacyAppData = (legacy: LegacyAppData): AppData => {
     const key = link.contactRefId ? `contact-${link.contactRefId}` : `link-${link.id}`;
     let grownup = grownupsByKey.get(key);
     if (!grownup) {
-      const legacyContact = link.contactRefId ? legacyContacts.get(link.contactRefId) : undefined;
       grownup = {
         id: `grownup-${key}`,
-        name: link.displayName || legacyContact?.fullName,
+        name: link.displayName,
         externalContactReferenceId: link.contactRefId
       };
       grownupsByKey.set(key, grownup);

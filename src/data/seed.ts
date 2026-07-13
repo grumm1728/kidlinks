@@ -267,17 +267,14 @@ export const seedData: AppData = {
   grownups: [
     {
       id: "grownup-chris",
-      name: "Chris Kim",
       externalContactReferenceId: "external-contact-chris"
     },
     {
       id: "grownup-maya",
-      name: "Maya Patel",
       externalContactReferenceId: "external-contact-maya"
     },
     {
       id: "grownup-elena",
-      name: "Elena Garcia",
       externalContactReferenceId: "external-contact-elena"
     },
     { id: "grownup-ruby", name: "Ruby's grownup" }

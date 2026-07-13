@@ -25,28 +25,71 @@ export default function EditOtherKidScreen() {
   const [selectedMyKidIds, setSelectedMyKidIds] = useState<string[]>(
     relationships.map((relationship) => relationship.myKidId)
   );
-  const [selectedContextIds, setSelectedContextIds] = useState<string[]>(
-    Array.from(new Set(relationships.flatMap((relationship) => relationship.contextIds)))
+  const [contextIdsByMyKidId, setContextIdsByMyKidId] = useState<
+    Record<string, string[]>
+  >(() =>
+    Object.fromEntries(
+      relationships.map((relationship) => [
+        relationship.myKidId,
+        [...relationship.contextIds]
+      ])
+    )
+  );
+  const [activeMyKidId, setActiveMyKidId] = useState(
+    myKidId && relationships.some((relationship) => relationship.myKidId === myKidId)
+      ? myKidId
+      : relationships[0]?.myKidId || ""
   );
   const [newContextName, setNewContextName] = useState("");
+  const activeMyKid = data.myKids.find((record) => record.id === activeMyKidId);
+  const activeContextIds = contextIdsByMyKidId[activeMyKidId] || [];
 
   const availableContexts = useMemo(
     () =>
       data.contexts.filter(
-        (context) =>
-          !context.scopedMyKidId || selectedMyKidIds.includes(context.scopedMyKidId)
+        (context) => !context.scopedMyKidId || context.scopedMyKidId === activeMyKidId
       ),
-    [data.contexts, selectedMyKidIds]
+    [activeMyKidId, data.contexts]
   );
 
-  const toggle = (value: string, current: string[], setter: (values: string[]) => void) => {
-    setter(current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
+  const toggleMyKid = (nextMyKidId: string) => {
+    if (selectedMyKidIds.includes(nextMyKidId)) {
+      const nextSelectedIds = selectedMyKidIds.filter((item) => item !== nextMyKidId);
+      setSelectedMyKidIds(nextSelectedIds);
+      if (activeMyKidId === nextMyKidId) setActiveMyKidId(nextSelectedIds[0] || "");
+      return;
+    }
+
+    setSelectedMyKidIds([...selectedMyKidIds, nextMyKidId]);
+    setContextIdsByMyKidId((current) => ({
+      ...current,
+      [nextMyKidId]: current[nextMyKidId] || []
+    }));
+    setActiveMyKidId(nextMyKidId);
+  };
+
+  const toggleContext = (contextId: string) => {
+    if (!activeMyKidId) return;
+    setContextIdsByMyKidId((current) => {
+      const selectedIds = current[activeMyKidId] || [];
+      return {
+        ...current,
+        [activeMyKidId]: selectedIds.includes(contextId)
+          ? selectedIds.filter((item) => item !== contextId)
+          : [...selectedIds, contextId]
+      };
+    });
   };
 
   const handleAddContext = async () => {
-    if (!newContextName.trim()) return;
+    if (!newContextName.trim() || !activeMyKidId) return;
     const context = await addContext(newContextName);
-    setSelectedContextIds((current) => Array.from(new Set([...current, context.id])));
+    setContextIdsByMyKidId((current) => ({
+      ...current,
+      [activeMyKidId]: Array.from(
+        new Set([...(current[activeMyKidId] || []), context.id])
+      )
+    }));
     setNewContextName("");
   };
 
@@ -66,8 +109,9 @@ export default function EditOtherKidScreen() {
       name,
       myKidIds: selectedMyKidIds,
       notes,
-      selectedContextIds,
-      newContextName
+      selectedContextIds: [],
+      contextIdsByMyKidId,
+      newContextName: ""
     });
     if (updated) {
       router.replace({
@@ -96,33 +140,68 @@ export default function EditOtherKidScreen() {
             <Chip
               key={record.id}
               label={record.name}
+              accessibilityLabel={`Relationship with ${record.name}`}
               selected={selectedMyKidIds.includes(record.id)}
-              onPress={() => toggle(record.id, selectedMyKidIds, setSelectedMyKidIds)}
+              onPress={() => toggleMyKid(record.id)}
             />
           ))}
         </View>
       </SectionCard>
 
-      <SectionCard title="Contexts">
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {availableContexts.map((context) => (
-            <Chip
-              key={context.id}
-              label={context.name}
-              selected={selectedContextIds.includes(context.id)}
-              onPress={() => toggle(context.id, selectedContextIds, setSelectedContextIds)}
+      <SectionCard title={activeMyKid ? `Contexts with ${activeMyKid.name}` : "Contexts"}>
+        {activeMyKid ? (
+          <>
+            {selectedMyKidIds.length > 1 ? (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {data.myKids
+                  .filter((record) => selectedMyKidIds.includes(record.id))
+                  .map((record) => (
+                    <Chip
+                      key={record.id}
+                      label={record.name}
+                      accessibilityLabel={`Edit Contexts with ${record.name}`}
+                      selected={record.id === activeMyKidId}
+                      onPress={() => setActiveMyKidId(record.id)}
+                    />
+                  ))}
+              </View>
+            ) : null}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {availableContexts.map((context) => (
+                <Chip
+                  key={context.id}
+                  label={context.name}
+                  accessibilityLabel={`${context.name} Context`}
+                  selected={activeContextIds.includes(context.id)}
+                  onPress={() => toggleContext(context.id)}
+                />
+              ))}
+            </View>
+            <FormField
+              label="New Context"
+              value={newContextName}
+              onChangeText={setNewContextName}
+              onSubmitEditing={handleAddContext}
+              placeholder="Saturday Ballet"
             />
-          ))}
-        </View>
-        <FormField
-          label="New Context"
-          value={newContextName}
-          onChangeText={setNewContextName}
-          onSubmitEditing={handleAddContext}
-          placeholder="Saturday Ballet"
+            <KidLinksButton
+              label="Add Context"
+              kind="secondary"
+              disabled={!newContextName.trim()}
+              onPress={handleAddContext}
+            />
+          </>
+        ) : (
+          <EmptyState
+            title="Choose a My Kid"
+            message="A Context belongs to a specific Kid Relationship."
+          />
+        )}
+        <KidLinksButton
+          label="Save Changes"
+          disabled={!name.trim() || selectedMyKidIds.length === 0}
+          onPress={save}
         />
-        <KidLinksButton label="Add Context" kind="secondary" onPress={handleAddContext} />
-        <KidLinksButton label="Save Changes" onPress={save} />
       </SectionCard>
     </Screen>
   );

@@ -11,6 +11,7 @@ export interface OtherKidFormValues {
   myKidIds: string[];
   notes: string;
   selectedContextIds: string[];
+  contextIdsByMyKidId?: Record<string, string[]>;
   newContextName: string;
   relationshipLevel?: KidRelationshipLevel;
 }

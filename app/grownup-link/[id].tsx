@@ -20,7 +20,8 @@ export default function GrownupLinkDetailScreen() {
     getGrownup,
     getGrownupLink,
     getOtherKid,
-    linkExternalContact
+    linkExternalContact,
+    refreshExternalContactReference
   } = useAppStore();
   const grownupLink = getGrownupLink(id);
   const grownup = grownupLink ? getGrownup(grownupLink.grownupId) : undefined;
@@ -29,12 +30,19 @@ export default function GrownupLinkDetailScreen() {
   const [contact, setContact] = useState<ExternalContact | undefined>();
 
   useEffect(() => {
-    if (!reference?.externalIdentifier) {
+    if (!reference) {
       setContact(undefined);
       return;
     }
-    contactsAdapter.getContactById(reference.externalIdentifier).then(setContact);
-  }, [reference?.externalIdentifier]);
+
+    let isCurrent = true;
+    refreshExternalContactReference(reference.id).then((resolvedContact) => {
+      if (isCurrent) setContact(resolvedContact);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [reference?.externalIdentifier, reference?.id]);
 
   if (!grownupLink || !grownup || !otherKid) {
     return (

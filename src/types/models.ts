@@ -36,6 +36,7 @@ export interface Context {
 
 export interface Grownup {
   id: string;
+  // A KidLinks-owned placeholder or alias; linked contact-card identity stays external.
   name?: string;
   notes?: string;
   externalContactReferenceId?: string;

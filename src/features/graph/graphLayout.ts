@@ -197,7 +197,7 @@ export const buildRelationshipGraph = ({
   const visibleContexts = contexts.filter(
     (context) =>
       (!context.scopedMyKidId || context.scopedMyKidId === myKid.id) &&
-      (contextUseCounts.get(context.id) || 0) > 1
+      (contextUseCounts.get(context.id) || 0) > 0
   );
   const visibleContextIds = new Set(visibleContexts.map((context) => context.id));
   const overlapCounts = getContextOverlapCounts(visibleContexts, relationships);

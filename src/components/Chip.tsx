@@ -5,13 +5,21 @@ import { colors } from "@/theme/colors";
 export const Chip = ({
   label,
   selected = false,
-  onPress
+  onPress,
+  accessibilityLabel
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
+  accessibilityLabel?: string;
 }) => (
-  <Pressable onPress={onPress} style={[styles.base, selected && styles.selected]}>
+  <Pressable
+    accessibilityLabel={accessibilityLabel || label}
+    accessibilityRole="button"
+    accessibilityState={{ selected }}
+    onPress={onPress}
+    style={[styles.base, selected && styles.selected]}
+  >
     <Text style={[styles.label, selected && styles.selectedLabel]}>{label}</Text>
   </Pressable>
 );

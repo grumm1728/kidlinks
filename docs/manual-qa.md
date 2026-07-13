@@ -12,8 +12,12 @@ Use the browser phone preview at `http://localhost:8081/`.
 - Add enough disjoint multi-Context data for two groups and confirm the graph renders two separate count-labeled clusters.
 - Add, edit, and revisit a My Kid.
 - Add and edit an Other Kid, linking one or more My Kids and reusable Contexts.
+- Edit an Other Kid shared by two My Kids and confirm each Kid Relationship keeps its own Context selection after saving.
+- Open an edit route directly and confirm stored values are present after local data finishes loading.
+- Select Max and confirm single-person Contexts such as Spring Soccer and June Birthdays still position and label the related Other Kid.
 - Add a placeholder Grownup from Other Kid Detail, then create a phone contact from the Grownup Link.
 - Link a Grownup to an existing Contacts entry and confirm open, phone, and email actions read from the Contacts adapter.
+- Confirm a linked Grownup's contact-card name is resolved from Contacts rather than copied into KidLinks data.
 - Refresh contact references and confirm a missing entry changes External Contact Reference health without changing Grownup Link Status.
 - Confirm Browse search reflects My Kid, Other Kid, Context, note, and school edits.
 - Confirm Needs Attention filters by My Kid and Context and uses External Contact Reference health.

@@ -4,6 +4,7 @@ import { createContext, useEffect, useMemo, useState } from "react";
 import { blankData, createId, LocalRelationshipRepository } from "@/data/repository";
 import type { DataSource } from "@/data/repository";
 import { contactsAdapter } from "@/services/contacts";
+import type { ExternalContact } from "@/services/contacts/types";
 import type {
   GrownupLinkFormValues,
   MyKidFormValues,
@@ -28,6 +29,9 @@ interface AppStoreValue {
   isReady: boolean;
   setDataSource: (dataSource: DataSource) => Promise<void>;
   importPersonalData: (nextData: AppData) => Promise<void>;
+  refreshExternalContactReference: (
+    referenceId: string
+  ) => Promise<ExternalContact | undefined>;
   refreshExternalContactReferences: () => Promise<void>;
   resetData: () => Promise<void>;
   addMyKid: (values: MyKidFormValues) => Promise<MyKid>;
@@ -228,11 +232,19 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
       const current = currentRelationships.find(
         (relationship) => relationship.myKidId === myKidId
       );
+      const selectedRelationshipContextIds =
+        values.contextIdsByMyKidId?.[myKidId] ||
+        current?.contextIds ||
+        selectedContextIds;
       return {
         id: current?.id || createId("relationship"),
         myKidId,
         otherKidId,
-        contextIds: getContextIdsForMyKid(contexts, selectedContextIds, myKidId),
+        contextIds: getContextIdsForMyKid(
+          contexts,
+          selectedRelationshipContextIds,
+          myKidId
+        ),
         level: values.relationshipLevel || current?.level || ("acquaintance" as const),
         notes: current?.notes
       };
@@ -362,6 +374,27 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
     });
   };
 
+  const refreshExternalContactReference = async (referenceId: string) => {
+    const reference = data.externalContactReferences.find((item) => item.id === referenceId);
+    if (!reference) return undefined;
+
+    const contact = await contactsAdapter.getContactById(reference.externalIdentifier);
+    const lastCheckedAt = new Date().toISOString();
+    await persist({
+      ...data,
+      externalContactReferences: data.externalContactReferences.map((item) =>
+        item.id === referenceId
+          ? {
+              ...item,
+              health: contact ? ("available" as const) : ("missing" as const),
+              lastCheckedAt
+            }
+          : item
+      )
+    });
+    return contact;
+  };
+
   const refreshExternalContactReferences = async () => {
     const lastCheckedAt = new Date().toISOString();
     const externalContactReferences = await Promise.all(
@@ -389,6 +422,7 @@ export const AppStoreProvider = ({ children }: PropsWithChildren) => {
       isReady,
       setDataSource,
       importPersonalData,
+      refreshExternalContactReference,
       refreshExternalContactReferences,
       resetData,
       addMyKid,
